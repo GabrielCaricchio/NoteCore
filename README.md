@@ -9,6 +9,14 @@
 
 ---
 
+## 🌐 Demonstração online
+
+Acesse o NoteCore pelo navegador:
+
+**[Abrir NoteCore](https://hannaparente767.github.io/NoteCore/)**
+
+> Demonstração visual hospedada no GitHub Pages. As funcionalidades que dependem do back-end ainda não estão disponíveis.
+
 ## 1. Apresentação do Projeto
 
 ### 1.1 Nome e Propósito
