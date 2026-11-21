@@ -1,0 +1,26 @@
+# Build e empacotamento
+target/
+*.class
+*.jar
+*.war
+
+# IDEs e editores
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.swp
+
+# Logs
+*.log
+
+# Arquivos sensíveis e credenciais (NÃO publicar no GitHub)
+.env
+.env.local
+.env.*.local
+
+# Banco de dados local persistente (H2 / MySQL)
+data/
+*.mv.db
+*.trace.db
+notecore-mysql-data/
