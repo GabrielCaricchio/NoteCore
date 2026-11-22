@@ -13,7 +13,7 @@
 
 Acesse o NoteCore pelo navegador:
 
-**[Abrir NoteCore](https://hannaparente767.github.io/NoteCore/)**
+ [NoteCore — Acessar aplicação](https://notecore-1l3j.onrender.com)
 
 > Demonstração visual hospedada no GitHub Pages. As funcionalidades que dependem do back-end ainda não estão disponíveis.
 
