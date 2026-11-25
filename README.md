@@ -49,6 +49,44 @@ O **NoteCore** é uma plataforma moderna e completa para criação, organizaçã
 ### 1.4 Público-Alvo
 Desenvolvedores, estudantes, equipes de projeto e usuários que necessitam de um bloco de notas moderno, rápido, seguro e acessível tanto pela web quanto por integrações de API.
 
+### 1.5 Persona
+
+**Nome:** Marcos Oliveira  
+**Idade:** 32 anos  
+**Profissão:** Coordenador administrativo em uma empresa de médio porte.
+
+**Perfil:**
+
+Marcos possui uma rotina movimentada, com diversas atividades, informações e responsabilidades. Precisa registrar anotações, acompanhar tarefas e organizar informações relacionadas ao trabalho.
+
+**Principais necessidades:**
+- Centralizar anotações e informações em um único lugar.
+- Organizar conteúdos por categorias e etiquetas.
+- Acompanhar tarefas e prazos.
+- Encontrar informações rapidamente.
+- Utilizar uma ferramenta prática e intuitiva.
+
+**Principais dificuldades:**
+- Informações espalhadas em diferentes ferramentas.
+- Dificuldade para localizar anotações antigas.
+- Esquecimento de tarefas e compromissos.
+- Falta de organização das atividades.
+
+### 1.6 Mapa de Empatia
+
+O mapa de empatia apresenta a percepção da persona em relação aos problemas que o NoteCore busca solucionar.
+
+| Aspecto | Descrição |
+|---|---|
+| **O que pensa e sente?** | Preocupa-se em esquecer atividades importantes e deseja ter mais controle sobre sua rotina. |
+| **O que vê?** | Informações espalhadas em aplicativos, documentos, mensagens e anotações. |
+| **O que ouve?** | Cobranças por prazos, orientações de colegas e lembretes sobre atividades pendentes. |
+| **O que fala e faz?** | Registra informações, cria listas de tarefas e procura ferramentas que facilitem sua organização. |
+| **Dores** | Desorganização, perda de informações, dificuldade para encontrar anotações e esquecimento de tarefas. |
+| **Ganhos** | Centralização das informações, facilidade de acesso, melhor organização e acompanhamento das atividades. |
+
+**Conclusão da análise:** A persona e o mapa de empatia ajudaram a identificar as principais dificuldades do público-alvo e orientar o desenvolvimento do NoteCore como uma solução para centralizar anotações e tarefas, facilitando a organização e a produtividade.
+
 ---
 
 ## 2. Estrutura das Pastas
