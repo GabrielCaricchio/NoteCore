@@ -29,9 +29,10 @@
     try {
       return {
         scale: Math.min(1.3, Math.max(0.9, Number(localStorage.getItem("notecore_font_scale")) || 1)),
-        dyslexiaFont: localStorage.getItem("notecore_dyslexia_font") === "true"
+        dyslexiaFont: localStorage.getItem("notecore_dyslexia_font") === "true",
+        highContrast: localStorage.getItem("notecore_high_contrast") === "true"
       };
-    } catch (e) { return { scale: 1, dyslexiaFont: false }; }
+    } catch (e) { return { scale: 1, dyslexiaFont: false, highContrast: false }; }
   }
   /* Sessão JWT — delegada ao módulo Auth (auth.js) */
   function loadSession() {
@@ -381,6 +382,14 @@
     const root = document.documentElement;
     root.style.setProperty("--app-zoom", state.accessibility.scale);
     root.classList.toggle("dyslexia-friendly-font", state.accessibility.dyslexiaFont);
+    root.setAttribute("data-contrast", state.accessibility.highContrast ? "high" : "normal");
+  }
+
+  function setHighContrast(enabled) {
+    state.accessibility.highContrast = enabled;
+    try { localStorage.setItem("notecore_high_contrast", String(enabled)); } catch (e) { /* sem storage disponível */ }
+    applyAccessibility();
+    if (state.section === "settings") renderApp();
   }
 
   function changeFontScale(amount) {
@@ -1324,6 +1333,10 @@
               <button type="button" class="settings-lang-btn ${state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="friendly" aria-pressed="${state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.friendly")}</button>
             </div>
           </div>
+          <div class="settings-row">
+            <div><div class="sr-label">${t("settings.highContrast.label")}</div><div class="sr-desc">${t("settings.highContrast.desc")}</div></div>
+            <button type="button" class="toggle-switch ${state.accessibility.highContrast ? "on" : ""}" id="highContrastToggleBtn" role="switch" aria-checked="${state.accessibility.highContrast}" aria-label="${t("settings.highContrast.label")}"></button>
+          </div>
         </div>
       </div>
     `;
@@ -1380,6 +1393,8 @@
     const fontIncreaseBtn = $("#fontIncreaseBtn", content);
     if (fontIncreaseBtn) fontIncreaseBtn.addEventListener("click", () => changeFontScale(0.1));
     $all("[data-font-mode]", content).forEach(btn => btn.addEventListener("click", () => setDyslexiaFont(btn.dataset.fontMode === "friendly")));
+    const contrastBtn = $("#highContrastToggleBtn", content);
+    if (contrastBtn) contrastBtn.addEventListener("click", () => setHighContrast(!state.accessibility.highContrast));
 
     $all("[data-set-lang]", content).forEach(btn => {
       btn.addEventListener("click", () => setLang(btn.dataset.setLang));

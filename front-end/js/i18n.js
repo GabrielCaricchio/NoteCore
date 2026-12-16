@@ -196,6 +196,8 @@ const TRANSLATIONS = {
     "settings.dyslexiaFont.desc": "Escolha uma fonte com letras mais distintas ou volte à fonte padrão",
     "settings.dyslexiaFont.normal": "Fonte normal",
     "settings.dyslexiaFont.friendly": "Fonte amigável",
+    "settings.highContrast.label": "Alto contraste",
+    "settings.highContrast.desc": "Aumenta o contraste conforme o tema claro ou escuro ativo",
 
     "modal.newNote.title": "Nova nota",
     "modal.editNote.title": "Editar nota",
@@ -493,6 +495,8 @@ const TRANSLATIONS = {
     "settings.dyslexiaFont.desc": "Choose a font with more distinct letters or return to the default font",
     "settings.dyslexiaFont.normal": "Default font",
     "settings.dyslexiaFont.friendly": "Friendly font",
+    "settings.highContrast.label": "High contrast",
+    "settings.highContrast.desc": "Increase contrast to match the active light or dark theme",
 
     "modal.newNote.title": "New note",
     "modal.editNote.title": "Edit note",
