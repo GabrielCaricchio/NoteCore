@@ -3,12 +3,102 @@
 set -o pipefail
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+SCRIPT_PATH="$SCRIPT_DIR/$(basename -- "$0")"
 BACKEND_DIR="$SCRIPT_DIR/back-end"
 FRONTEND_DIR="$SCRIPT_DIR/front-end"
 STATIC_DIR="$BACKEND_DIR/src/main/resources/static"
-APP_URL="http://localhost:8080"
+APP_URL="http://127.0.0.1:8080"
 PID_FILE="$SCRIPT_DIR/data/.notecore-server.pid"
 LOG_FILE="$SCRIPT_DIR/notecore-server.log"
+NO_TERMINAL=0
+
+show_gui_message() {
+    local kind="$1"
+    local message="$2"
+
+    if command -v zenity >/dev/null 2>&1; then
+        zenity "$kind" --title="NoteCore" --width=480 --text="$message" >/dev/null 2>&1 || true
+    elif command -v kdialog >/dev/null 2>&1; then
+        if [[ "$kind" == "--error" ]]; then
+            kdialog --title="NoteCore" --error "$message" >/dev/null 2>&1 || true
+        else
+            kdialog --title="NoteCore" --msgbox "$message" >/dev/null 2>&1 || true
+        fi
+    elif command -v notify-send >/dev/null 2>&1; then
+        notify-send "NoteCore" "$message" >/dev/null 2>&1 || true
+    elif command -v xdg-open >/dev/null 2>&1 && [[ -f "$LOG_FILE" ]]; then
+        xdg-open "$LOG_FILE" >/dev/null 2>&1 || true
+    fi
+}
+
+open_terminal_and_exit() {
+    [[ "${NOTECORE_TERMINAL_RUNNING:-0}" == "1" ]] && return
+    if [[ -t 0 || -t 1 ]]; then
+        return
+    fi
+
+    if [[ -n "${DISPLAY:-}" || -n "${WAYLAND_DISPLAY:-}" ]]; then
+        if command -v gnome-terminal >/dev/null 2>&1 &&
+            gnome-terminal -- env NOTECORE_TERMINAL_RUNNING=1 bash "$SCRIPT_PATH"; then
+            exit 0
+        fi
+        if command -v mate-terminal >/dev/null 2>&1 &&
+            mate-terminal -- env NOTECORE_TERMINAL_RUNNING=1 bash "$SCRIPT_PATH"; then
+            exit 0
+        fi
+        if command -v cinnamon-terminal >/dev/null 2>&1 &&
+            cinnamon-terminal -- env NOTECORE_TERMINAL_RUNNING=1 bash "$SCRIPT_PATH"; then
+            exit 0
+        fi
+        if command -v x-terminal-emulator >/dev/null 2>&1 &&
+            x-terminal-emulator -e env NOTECORE_TERMINAL_RUNNING=1 bash "$SCRIPT_PATH"; then
+            exit 0
+        fi
+        if command -v konsole >/dev/null 2>&1 &&
+            konsole --hold -e env NOTECORE_TERMINAL_RUNNING=1 bash "$SCRIPT_PATH"; then
+            exit 0
+        fi
+        if command -v xfce4-terminal >/dev/null 2>&1; then
+            local quoted_script
+            printf -v quoted_script '%q' "$SCRIPT_PATH"
+            if xfce4-terminal --hold --command="env NOTECORE_TERMINAL_RUNNING=1 bash $quoted_script"; then
+                exit 0
+            fi
+        fi
+        if command -v xterm >/dev/null 2>&1 &&
+            xterm -hold -e env NOTECORE_TERMINAL_RUNNING=1 bash "$SCRIPT_PATH"; then
+            exit 0
+        fi
+    fi
+
+    NO_TERMINAL=1
+    if ! { exec >>"$LOG_FILE" 2>&1; }; then
+        printf '[ERRO] Nao foi possivel abrir um terminal nem gravar o log em %s.\n' "$LOG_FILE" >&2
+        show_gui_message --error "O NoteCore nao conseguiu abrir um terminal nem gravar o log em $LOG_FILE."
+        exit 1
+    fi
+}
+
+finish() {
+    local status=$?
+
+    if [[ "${NOTECORE_TERMINAL_RUNNING:-0}" == "1" && -t 0 ]]; then
+        if (( status != 0 )); then
+            printf '\nA execucao falhou. Consulte o log: %s\n' "$LOG_FILE"
+        fi
+        printf '\nPressione Enter para fechar esta janela... '
+        read -r _ || true
+    elif (( NO_TERMINAL == 1 )); then
+        if (( status == 0 )); then
+            show_gui_message --info "NoteCore iniciado em $APP_URL. Log: $LOG_FILE"
+        else
+            show_gui_message --error "Falha ao iniciar o NoteCore. Consulte o log: $LOG_FILE"
+        fi
+    fi
+}
+
+open_terminal_and_exit
+trap finish EXIT
 
 print_header() {
     printf '%s\n' '============================================================'
@@ -36,12 +126,12 @@ is_current_notecore() {
     local page api_headers item_headers
 
     page="$(curl -fsS --max-time 3 "$APP_URL/index.html" 2>/dev/null)" || return 1
-    [[ "$page" == *manageCategoriesBtn* ]] || return 1
+    [[ "$page" == *'id="loginScreen"'* ]] || return 1
 
-    api_headers="$(curl -sS -D - -o /dev/null -X OPTIONS --max-time 3 "$APP_URL/api/categories" 2>/dev/null)" || return 1
-    item_headers="$(curl -sS -D - -o /dev/null -X OPTIONS --max-time 3 "$APP_URL/api/categories/1" 2>/dev/null)" || return 1
-    allow_header_has_methods "$api_headers" GET POST || return 1
-    allow_header_has_methods "$item_headers" PUT DELETE
+    api_headers="$(curl -sS -D - -o /dev/null -X OPTIONS --max-time 3 "$APP_URL/api/notes/categories" 2>/dev/null)" || return 1
+    item_headers="$(curl -sS -D - -o /dev/null -X OPTIONS --max-time 3 "$APP_URL/api/notes/1" 2>/dev/null)" || return 1
+    allow_header_has_methods "$api_headers" GET || return 1
+    allow_header_has_methods "$item_headers" GET PUT DELETE
 }
 
 port_8080_is_listening() {
@@ -125,11 +215,11 @@ if [[ ! -f "$BACKEND_DIR/mvnw" ]]; then
 fi
 
 if [[ ! -d "$FRONTEND_DIR" ]]; then
-    printf ' [ERRO] Diretorio do front-end nao encontrado em %s.\n' "$FRONTEND_DIR"
+    printf '[ERRO] Diretorio do front-end nao encontrado em %s.\n' "$FRONTEND_DIR"
     exit 1
 fi
 
-if [[ -n "$JAVA_HOME" ]]; then
+if [[ -n "${JAVA_HOME:-}" ]]; then
     java_bin="$JAVA_HOME/bin/java"
     javac_bin="$JAVA_HOME/bin/javac"
 else
@@ -154,7 +244,7 @@ if (( java_major != javac_major )); then
 fi
 printf 'JDK validado: java=%s, javac=%s.\n' "$java_major" "$javac_major"
 
-if [[ -z "$SPRING_PROFILES_ACTIVE" ]]; then
+if [[ -z "${SPRING_PROFILES_ACTIVE:-}" ]]; then
     export SPRING_PROFILES_ACTIVE=default
 fi
 printf 'Perfil Spring: %s.\n\n' "$SPRING_PROFILES_ACTIVE"
@@ -166,7 +256,10 @@ if ! mkdir -p "$STATIC_DIR" || ! cp -R "$FRONTEND_DIR/." "$STATIC_DIR/"; then
 fi
 
 printf '%s\n' '[2/3] Iniciando o back-end com o Maven Wrapper...'
-mkdir -p "$(dirname -- "$PID_FILE")"
+if ! mkdir -p "$(dirname -- "$PID_FILE")"; then
+    printf '%s\n' '[ERRO] Nao foi possivel criar o diretorio de dados do NoteCore.'
+    exit 1
+fi
 (
     cd "$BACKEND_DIR" || exit 1
     export PORT=8080
@@ -174,9 +267,13 @@ mkdir -p "$(dirname -- "$PID_FILE")"
     exec nohup sh "$BACKEND_DIR/mvnw" spring-boot:run
 ) >>"$LOG_FILE" 2>&1 </dev/null &
 server_pid=$!
-printf '%s\n' "$server_pid" >"$PID_FILE"
+if ! printf '%s\n' "$server_pid" >"$PID_FILE"; then
+    printf '%s\n' '[ERRO] Nao foi possivel gravar o identificador do processo.'
+    printf 'O processo iniciado foi %s; consulte %s antes de encerra-lo.\n' "$server_pid" "$LOG_FILE"
+    exit 1
+fi
 
-printf '%s\n' '[3/3] Aguardando a interface e a API de categorias (ate 180 segundos)...'
+printf '%s\n' '[3/3] Aguardando a interface e a API de notas (ate 180 segundos)...'
 if ! wait_for_notecore; then
     printf '%s\n' '[ERRO] O NoteCore nao confirmou a interface e a API em 180 segundos.'
     printf 'Consulte os logs em %s.\n' "$LOG_FILE"
