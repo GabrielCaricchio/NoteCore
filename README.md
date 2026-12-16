@@ -339,7 +339,7 @@ Acesse a seção **Tarefas** no menu lateral para visualizar as atividades assoc
 
 ## 9. Endpoints da API REST
 
-Todas as rotas sob `/api/notes/**` e `/api/tasks/**` exigem o cabeçalho HTTP:
+Todas as rotas sob `/api/notes/**`, `/api/categories/**` e `/api/tasks/**` exigem o cabeçalho HTTP:
 `Authorization: Bearer <seu_token_jwt>`
 
 ### 9.1 Autenticação (`/api/auth`)
@@ -374,6 +374,16 @@ Todas as rotas sob `/api/notes/**` e `/api/tasks/**` exigem o cabeçalho HTTP:
 | `POST` | `/api/notes/{id}/tags` | Adiciona tags à nota |
 | `DELETE` | `/api/notes/{id}/tags/{tag}` | Remove tag da nota |
 
+### 9.3 Categorias (`/api/categories`)
+| Método | Endpoint | Descrição |
+|---|---|---|
+| `GET` | `/api/categories` | Lista as categorias da conta (`id` e `name`) |
+| `POST` | `/api/categories` | Cria uma categoria |
+| `PUT` | `/api/categories/{id}` | Renomeia a categoria e atualiza as notas que a usam |
+| `DELETE` | `/api/categories/{id}` | Remove a categoria e deixa sem categoria as notas que a usam |
+
+Corpo de criação e renomeação: `{ "name": "Projetos" }`. O nome é obrigatório, tem até 50 caracteres e não pode se repetir na mesma conta, ignorando maiúsculas e minúsculas. A rota `GET /api/notes/categories` permanece disponível e retorna apenas os nomes como strings.
+
 **Exemplo de Criação de Nota (POST `/api/notes`):**
 ```json
 {
@@ -386,7 +396,7 @@ Todas as rotas sob `/api/notes/**` e `/api/tasks/**` exigem o cabeçalho HTTP:
 }
 ```
 
-### 9.3 Tarefas (`/api/tasks`)
+### 9.4 Tarefas (`/api/tasks`)
 | Método | Endpoint | Descrição |
 |---|---|---|
 | `GET` | `/api/tasks` | Lista todas as tarefas do usuário logado |

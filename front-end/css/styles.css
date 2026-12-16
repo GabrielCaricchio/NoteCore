@@ -889,6 +889,23 @@ select.input {
 .settings-accessibility-controls .settings-lang-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .font-scale-value { min-width: 42px; text-align: center; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
+.category-input-row { display: flex; gap: 8px; align-items: stretch; }
+.category-input-row .input { flex: 1; min-width: 0; }
+.category-input-row .btn { flex-shrink: 0; }
+.category-manager-body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.category-create-form { display: flex; flex-direction: column; gap: 7px; }
+.category-create-form label { font-size: 13px; font-weight: 600; }
+.category-create-row { display: flex; gap: 8px; }
+.category-create-row .input { flex: 1; min-width: 0; }
+.category-manager-list { max-height: min(42vh, 340px); overflow-y: auto; border-top: 1px solid var(--border); }
+.category-manager-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.category-manager-name { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.category-row-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.category-row-actions .btn-sm { padding: 5px 9px; min-height: 30px; }
+.category-manager-row.editing { align-items: flex-start; }
+.category-manager-row.editing .input { flex: 1; min-width: 0; }
+.category-manager-empty { color: var(--text-muted); font-size: 13px; }
+
 /* ==========================================================================
    Modals
    ========================================================================== */

@@ -109,7 +109,19 @@ const API = (function () {
   }
 
   async function fetchCategories() {
-    return get("/api/notes/categories");
+    return get("/api/categories");
+  }
+
+  async function createCategory(name) {
+    return post("/api/categories", { name });
+  }
+
+  async function updateCategory(id, name) {
+    return put("/api/categories/" + id, { name });
+  }
+
+  async function deleteCategory(id) {
+    return del("/api/categories/" + id);
   }
 
   async function addTags(id, tags) {
@@ -145,6 +157,7 @@ const API = (function () {
     login, register,
     fetchAllNotes, fetchNote, createNote, updateNote, deleteNote,
     searchNotes, filterNotes, fetchTags, fetchCategories,
+    createCategory, updateCategory, deleteCategory,
     addTags, removeTag,
     fetchTasks, fetchTask, createTask, updateTask, deleteTask
   };

@@ -19,6 +19,9 @@ public class User {
     @Column(nullable = false)
     private String passwordHash;
 
+    @Column(nullable = false, columnDefinition = "boolean default false")
+    private boolean categoriesInitialized;
+
     protected User() {}
 
     public User(String name, String email, String passwordHash) {
@@ -34,4 +37,6 @@ public class User {
     public void setEmail(String email) { this.email = email; }
     public String getPasswordHash() { return passwordHash; }
     public void setPasswordHash(String passwordHash) { this.passwordHash = passwordHash; }
+    public boolean isCategoriesInitialized() { return categoriesInitialized; }
+    public void setCategoriesInitialized(boolean categoriesInitialized) { this.categoriesInitialized = categoriesInitialized; }
 }
