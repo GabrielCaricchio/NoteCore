@@ -25,6 +25,14 @@
   function saveLang(lang) {
     try { localStorage.setItem("notecore_lang", lang); } catch (e) { /* sem storage disponível */ }
   }
+  function loadAccessibility() {
+    try {
+      return {
+        scale: Math.min(1.3, Math.max(0.9, Number(localStorage.getItem("notecore_font_scale")) || 1)),
+        dyslexiaFont: localStorage.getItem("notecore_dyslexia_font") === "true"
+      };
+    } catch (e) { return { scale: 1, dyslexiaFont: false }; }
+  }
   /* Sessão JWT — delegada ao módulo Auth (auth.js) */
   function loadSession() {
     return Auth.isAuthenticated() ? Auth.getUser() : null;
@@ -43,6 +51,7 @@
     currentUser: null,
     lang: loadLang(),
     theme: loadTheme(),
+    accessibility: loadAccessibility(),
     notifOpen: false,
     notifRead: false,
     section: "dashboard",
@@ -366,6 +375,26 @@
     state.theme = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", state.theme);
     saveTheme(state.theme);
+  }
+
+  function applyAccessibility() {
+    const root = document.documentElement;
+    root.style.setProperty("--app-zoom", state.accessibility.scale);
+    root.classList.toggle("dyslexia-friendly-font", state.accessibility.dyslexiaFont);
+  }
+
+  function changeFontScale(amount) {
+    state.accessibility.scale = Math.min(1.3, Math.max(0.9, Math.round((state.accessibility.scale + amount) * 10) / 10));
+    try { localStorage.setItem("notecore_font_scale", String(state.accessibility.scale)); } catch (e) { /* sem storage disponível */ }
+    applyAccessibility();
+    if (state.section === "settings") renderApp();
+  }
+
+  function setDyslexiaFont(enabled) {
+    state.accessibility.dyslexiaFont = enabled;
+    try { localStorage.setItem("notecore_dyslexia_font", String(enabled)); } catch (e) { /* sem storage disponível */ }
+    applyAccessibility();
+    if (state.section === "settings") renderApp();
   }
 
   function toggleTheme() {
@@ -1278,6 +1307,24 @@
             <button type="button" class="settings-lang-btn ${state.lang === "en" ? "active" : ""}" data-set-lang="en">${t("settings.language.en")}</button>
           </div>
         </div>
+        <div class="settings-accessibility" role="group" aria-label="${t("settings.accessibility.heading")}">
+          <h3>${t("settings.accessibility.heading")}</h3>
+          <div class="settings-row">
+            <div><div class="sr-label">${t("settings.fontSize.label")}</div><div class="sr-desc">${t("settings.fontSize.desc")}</div></div>
+            <div class="settings-accessibility-controls" role="group" aria-label="${t("settings.fontSize.label")}">
+              <button type="button" class="settings-lang-btn" id="fontDecreaseBtn" aria-label="${t("settings.fontSize.decrease")}" ${state.accessibility.scale <= 0.9 ? "disabled" : ""}>A−</button>
+              <span class="font-scale-value" aria-live="polite">${Math.round(state.accessibility.scale * 100)}%</span>
+              <button type="button" class="settings-lang-btn" id="fontIncreaseBtn" aria-label="${t("settings.fontSize.increase")}" ${state.accessibility.scale >= 1.3 ? "disabled" : ""}>A+</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div><div class="sr-label">${t("settings.dyslexiaFont.label")}</div><div class="sr-desc">${t("settings.dyslexiaFont.desc")}</div></div>
+            <div class="settings-accessibility-controls">
+              <button type="button" class="settings-lang-btn ${!state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="normal" aria-pressed="${!state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.normal")}</button>
+              <button type="button" class="settings-lang-btn ${state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="friendly" aria-pressed="${state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.friendly")}</button>
+            </div>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -1327,6 +1374,12 @@
 
     const themeBtn = $("#themeToggleBtn", content);
     if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+
+    const fontDecreaseBtn = $("#fontDecreaseBtn", content);
+    if (fontDecreaseBtn) fontDecreaseBtn.addEventListener("click", () => changeFontScale(-0.1));
+    const fontIncreaseBtn = $("#fontIncreaseBtn", content);
+    if (fontIncreaseBtn) fontIncreaseBtn.addEventListener("click", () => changeFontScale(0.1));
+    $all("[data-font-mode]", content).forEach(btn => btn.addEventListener("click", () => setDyslexiaFont(btn.dataset.fontMode === "friendly")));
 
     $all("[data-set-lang]", content).forEach(btn => {
       btn.addEventListener("click", () => setLang(btn.dataset.setLang));
@@ -2498,6 +2551,7 @@
    * ------------------------------------------------------------------ */
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(state.theme);
+    applyAccessibility();
     applyStaticTranslations();
 
     initLangSwitch();

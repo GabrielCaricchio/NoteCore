@@ -56,6 +56,15 @@
   --dur: 0.16s;
 }
 
+/* Preferências de acessibilidade aplicadas ao site inteiro. */
+body { zoom: var(--app-zoom, 1); }
+.dyslexia-friendly-font body,
+.dyslexia-friendly-font body *:not(code):not(pre):not(.code-editor-input) {
+  font-family: "Atkinson Hyperlegible", "Comic Sans MS", Verdana, Arial, sans-serif;
+  letter-spacing: 0.025em;
+  word-spacing: 0.06em;
+}
+
 /* ==========================================================================
    Tema escuro — mesma paleta de marca, superfícies invertidas.
    A sidebar permanece --navy em ambos os temas (parte da identidade visual).
@@ -738,6 +747,11 @@ select.input {
 }
 .settings-lang-btn:hover:not(.active) { background: var(--surface-alt); color: var(--text); border-color: var(--border-strong); }
 .settings-lang-btn.active { background: var(--navy); border-color: var(--navy); color: #FFFFFF; }
+.settings-accessibility { border-top: 1px solid var(--border); padding-top: 16px; }
+.settings-accessibility h3 { font-size: 14px; margin-bottom: 2px; }
+.settings-accessibility-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+.settings-accessibility-controls .settings-lang-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.font-scale-value { min-width: 42px; text-align: center; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
 /* ==========================================================================
    Modals
