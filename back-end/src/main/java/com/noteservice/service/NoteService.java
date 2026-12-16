@@ -29,11 +29,14 @@ public class NoteService {
     private final NoteRepository repository;
     private final NoteHandlerRegistry registry;
     private final UserRepository userRepository;
+    private final CategoryService categoryService;
 
-    public NoteService(NoteRepository repository, NoteHandlerRegistry registry, UserRepository userRepository) {
+    public NoteService(NoteRepository repository, NoteHandlerRegistry registry, UserRepository userRepository,
+                       CategoryService categoryService) {
         this.repository = repository;
         this.registry = registry;
         this.userRepository = userRepository;
+        this.categoryService = categoryService;
     }
 
     private User getUser(Long userId) {
@@ -73,6 +76,7 @@ public class NoteService {
         Note note = handler.create(request);
         note.setTitle(title);
         note.setCategory(request.category() != null ? request.category().trim() : null);
+        if (note.getType() != NoteType.CODE) categoryService.ensureCategory(user, note.getCategory());
         String author = (request.author() != null && !request.author().isBlank())
                 ? request.author().trim()
                 : (user != null ? user.getName() : null);
@@ -182,6 +186,7 @@ public class NoteService {
         handler.update(note, request);
         note.setTitle(title);
         note.setCategory(request.category() != null ? request.category().trim() : null);
+        if (note.getType() != NoteType.CODE) categoryService.ensureCategory(note.getUser(), note.getCategory());
         String author = (request.author() != null && !request.author().isBlank())
                 ? request.author().trim()
                 : (note.getAuthor() != null ? note.getAuthor() : (userId != null && note.getUser() != null ? note.getUser().getName() : null));
