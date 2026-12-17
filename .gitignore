@@ -29,3 +29,7 @@ data/
 *.mv.db
 *.trace.db
 notecore-mysql-data/
+
+.vercel
+.env*
+!.env.example
