@@ -1,16 +1,16 @@
 package com.noteservice.repository;
 
 import com.noteservice.model.NoteCategory;
-import com.noteservice.user.User;
-import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
 
-public interface NoteCategoryRepository extends JpaRepository<NoteCategory, Long> {
-    List<NoteCategory> findByUserOrderByNameAsc(User user);
-    Optional<NoteCategory> findByIdAndUser(Long id, User user);
-    Optional<NoteCategory> findByUserAndNameIgnoreCase(User user, String name);
-    boolean existsByUserAndNameIgnoreCase(User user, String name);
-    boolean existsByUserAndNameIgnoreCaseAndIdNot(User user, String name, Long id);
+public interface NoteCategoryRepository {
+    NoteCategory save(NoteCategory category);
+    List<NoteCategory> findByUserIdOrderByNameAsc(Long userId);
+    Optional<NoteCategory> findByIdAndUserId(Long id, Long userId);
+    Optional<NoteCategory> findByUserIdAndNameIgnoreCase(Long userId, String name);
+    boolean existsByUserIdAndNameIgnoreCase(Long userId, String name);
+    boolean existsByUserIdAndNameIgnoreCaseAndIdNot(Long userId, String name, Long id);
+    void delete(NoteCategory category);
 }

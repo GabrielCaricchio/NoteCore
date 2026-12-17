@@ -9,6 +9,7 @@ import com.noteservice.task.TaskRepository;
 import com.noteservice.user.User;
 import com.noteservice.user.UserRepository;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Profile;
@@ -19,6 +20,7 @@ import java.util.List;
 
 @Configuration
 @Profile("!test")
+@ConditionalOnProperty(name = "notecore.seed.demo-user", havingValue = "true", matchIfMissing = false)
 public class DataInitializer {
 
     @Bean
@@ -35,21 +37,19 @@ public class DataInitializer {
                         passwordEncoder.encode("notecore123")
                 ));
 
-                // 1. Nota de Boas-vindas (TEXT)
                 noteService.create(new NoteRequest(
                         NoteType.TEXT,
                         "Bem-vindo ao NoteCore!",
                         "Tecnologia",
                         "Equipe NoteCore",
                         List.of("bem-vindo", "notecore", "início"),
-                        "O NoteCore agora está totalmente integrado com Spring Boot 3, persistência em banco de dados e autenticação segura via JWT. Todas as suas anotações e tarefas são sincronizadas e salvas no servidor.",
+                        "O NoteCore agora está totalmente integrado com Spring Boot 3, persistência em Cloud Firestore e autenticação segura via JWT. Todas as suas anotações e tarefas são sincronizadas e salvas no servidor.",
                         null,
                         "alta",
                         true,
                         false
                 ), ana.getId());
 
-                // 2. Nota com Markdown (MARKDOWN)
                 noteService.create(new NoteRequest(
                         NoteType.MARKDOWN,
                         "Guia de Markdown e Recursos",
@@ -63,7 +63,6 @@ public class DataInitializer {
                         false
                 ), ana.getId());
 
-                // 3. Nota Checklist (CHECKLIST)
                 var checklistNote = noteService.create(new NoteRequest(
                         NoteType.CHECKLIST,
                         "Sprint de Entrega NoteCore",
@@ -82,7 +81,6 @@ public class DataInitializer {
                         false
                 ), ana.getId());
 
-                // 4. Nota de Snippet de Código (CODE)
                 noteService.create(new NoteRequest(
                         NoteType.CODE,
                         "Script de Inicialização Docker",
@@ -96,7 +94,6 @@ public class DataInitializer {
                         false
                 ), ana.getId());
 
-                // Tarefas associadas à conta
                 String today = LocalDate.now().toString();
                 taskRepository.save(new Task("Validar endpoints REST da API", checklistNote.id(), today, "concluida", ana));
                 taskRepository.save(new Task("Realizar testes de interface e responsividade", checklistNote.id(), today, "concluida", ana));

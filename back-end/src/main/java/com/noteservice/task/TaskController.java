@@ -4,6 +4,7 @@ import com.noteservice.task.dto.TaskRequest;
 import com.noteservice.task.dto.TaskResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -13,7 +14,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/tasks")
-@CrossOrigin(origins = "*")
 public class TaskController {
 
     private final TaskService taskService;
@@ -23,16 +23,16 @@ public class TaskController {
     }
 
     private Long userId(Authentication auth) {
-        if (auth == null || auth.getPrincipal() == null) {
-            return null;
-        }
-        if (auth.getPrincipal() instanceof Long l) {
-            return l;
+        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null) {
+            throw new AuthenticationCredentialsNotFoundException("Autenticação obrigatória.");
         }
         if (auth.getPrincipal() instanceof Number n) {
-            return n.longValue();
+            long id = n.longValue();
+            if (id > 0) {
+                return id;
+            }
         }
-        return null;
+        throw new AuthenticationCredentialsNotFoundException("Principal de autenticação inválido.");
     }
 
     @GetMapping

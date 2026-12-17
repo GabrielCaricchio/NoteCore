@@ -4,15 +4,17 @@ import com.noteservice.dto.CategoryRequest;
 import com.noteservice.dto.CategoryResponse;
 import com.noteservice.exception.BusinessRuleException;
 import com.noteservice.exception.CategoryNotFoundException;
+import com.noteservice.model.AuditLog;
 import com.noteservice.model.Note;
 import com.noteservice.model.NoteCategory;
 import com.noteservice.model.NoteType;
+import com.noteservice.repository.AuditLogRepository;
 import com.noteservice.repository.NoteCategoryRepository;
 import com.noteservice.repository.NoteRepository;
 import com.noteservice.user.User;
 import com.noteservice.user.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Locale;
@@ -27,98 +29,108 @@ public class CategoryService {
     private final NoteCategoryRepository categoryRepository;
     private final NoteRepository noteRepository;
     private final UserRepository userRepository;
+    private final AuditLogRepository auditLogRepository;
 
     public CategoryService(NoteCategoryRepository categoryRepository,
                            NoteRepository noteRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository,
+                           AuditLogRepository auditLogRepository) {
         this.categoryRepository = categoryRepository;
         this.noteRepository = noteRepository;
         this.userRepository = userRepository;
+        this.auditLogRepository = auditLogRepository;
     }
 
-    @Transactional
     public List<CategoryResponse> findAll(Long userId) {
         User user = getUser(userId);
         initializeCatalog(user);
-        return categoryRepository.findByUserOrderByNameAsc(user).stream()
+        return categoryRepository.findByUserIdOrderByNameAsc(user.getId()).stream()
                 .map(category -> new CategoryResponse(category.getId(), category.getName()))
                 .toList();
     }
 
-    @Transactional
     public List<String> findAllNames(Long userId) {
         User user = getUser(userId);
         initializeCatalog(user);
-        return categoryRepository.findByUserOrderByNameAsc(user).stream()
+        return categoryRepository.findByUserIdOrderByNameAsc(user.getId()).stream()
                 .map(NoteCategory::getName)
                 .toList();
     }
 
-    @Transactional
     public CategoryResponse create(CategoryRequest request, Long userId) {
         User user = getUser(userId);
         initializeCatalog(user);
         String name = normalizeName(request == null ? null : request.name());
-        if (categoryRepository.existsByUserAndNameIgnoreCase(user, name)) {
+        if (categoryRepository.existsByUserIdAndNameIgnoreCase(user.getId(), name)) {
             throw new BusinessRuleException("Já existe uma categoria com esse nome.");
         }
         NoteCategory saved = categoryRepository.save(new NoteCategory(name, user));
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "CATEGORY_CREATE", "CATEGORY", saved.getId(), "name=" + saved.getName()));
         return toResponse(saved);
     }
 
-    @Transactional
     public CategoryResponse rename(Long id, CategoryRequest request, Long userId) {
         User user = getUser(userId);
         initializeCatalog(user);
-        NoteCategory category = categoryRepository.findByIdAndUser(id, user)
+        NoteCategory category = categoryRepository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new CategoryNotFoundException(id));
         String newName = normalizeName(request == null ? null : request.name());
-        if (categoryRepository.existsByUserAndNameIgnoreCaseAndIdNot(user, newName, id)) {
+        if (categoryRepository.existsByUserIdAndNameIgnoreCaseAndIdNot(user.getId(), newName, id)) {
             throw new BusinessRuleException("Já existe uma categoria com esse nome.");
         }
 
         String oldName = category.getName();
-        for (Note note : noteRepository.findByUser(user)) {
+        for (Note note : noteRepository.findByUserId(user.getId())) {
             if (isManagedCategoryNote(note) && sameName(note.getCategory(), oldName)) {
                 note.setCategory(newName);
+                noteRepository.save(note);
             }
         }
 
         category.setName(newName);
-        return toResponse(categoryRepository.save(category));
+        NoteCategory saved = categoryRepository.save(category);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "CATEGORY_RENAME", "CATEGORY", saved.getId(), oldName + " -> " + newName));
+        return toResponse(saved);
     }
 
-    @Transactional
     public void delete(Long id, Long userId) {
         User user = getUser(userId);
         initializeCatalog(user);
-        NoteCategory category = categoryRepository.findByIdAndUser(id, user)
+        NoteCategory category = categoryRepository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new CategoryNotFoundException(id));
 
-        for (Note note : noteRepository.findByUser(user)) {
+        for (Note note : noteRepository.findByUserId(user.getId())) {
             if (isManagedCategoryNote(note) && sameName(note.getCategory(), category.getName())) {
                 note.setCategory(null);
+                noteRepository.save(note);
             }
         }
         categoryRepository.delete(category);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "CATEGORY_DELETE", "CATEGORY", id, "name=" + category.getName()));
     }
 
     /** Adds categories arriving through the existing note API to the account catalog. */
-    @Transactional
     public void ensureCategory(User user, String rawName) {
-        if (user == null || rawName == null || rawName.isBlank()) return;
+        if (user == null || user.getId() == null || rawName == null || rawName.isBlank()) {
+            return;
+        }
         initializeCatalog(user);
         String name = normalizeName(rawName);
-        if (!categoryRepository.existsByUserAndNameIgnoreCase(user, name)) {
+        if (!categoryRepository.existsByUserIdAndNameIgnoreCase(user.getId(), name)) {
             categoryRepository.save(new NoteCategory(name, user));
         }
     }
 
     private void initializeCatalog(User user) {
-        if (user.isCategoriesInitialized()) return;
+        if (user.isCategoriesInitialized()) {
+            return;
+        }
 
         DEFAULT_CATEGORIES.forEach(name -> addIfMissing(user, name));
-        noteRepository.findByUser(user).stream()
+        noteRepository.findByUserId(user.getId()).stream()
                 .filter(this::isManagedCategoryNote)
                 .map(Note::getCategory)
                 .filter(name -> name != null && !name.isBlank())
@@ -130,15 +142,14 @@ public class CategoryService {
     }
 
     private void addIfMissing(User user, String name) {
-        if (!categoryRepository.existsByUserAndNameIgnoreCase(user, name)) {
+        if (!categoryRepository.existsByUserIdAndNameIgnoreCase(user.getId(), name)) {
             categoryRepository.save(new NoteCategory(name, user));
         }
     }
 
     private User getUser(Long userId) {
-        if (userId == null) {
-            return userRepository.findByEmailIgnoreCase("dev@notecore.com")
-                    .orElseGet(() -> userRepository.save(new User("Dev User", "dev@notecore.com", "dummyhash")));
+        if (userId == null || userId <= 0) {
+            throw new AccessDeniedException("Usuário autenticado é obrigatório.");
         }
         return userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessRuleException("Usuário não encontrado."));

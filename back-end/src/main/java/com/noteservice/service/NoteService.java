@@ -4,20 +4,24 @@ import com.noteservice.dto.NoteRequest;
 import com.noteservice.dto.NoteResponse;
 import com.noteservice.exception.BusinessRuleException;
 import com.noteservice.exception.NoteNotFoundException;
+import com.noteservice.model.AuditLog;
 import com.noteservice.model.Note;
+import com.noteservice.model.NoteRevision;
 import com.noteservice.model.NoteType;
+import com.noteservice.repository.AuditLogRepository;
 import com.noteservice.repository.NoteRepository;
-import com.noteservice.specification.NoteSpecification;
+import com.noteservice.repository.NoteRevisionRepository;
 import com.noteservice.strategy.NoteHandlerRegistry;
 import com.noteservice.strategy.NoteTypeHandler;
 import com.noteservice.user.User;
 import com.noteservice.user.UserRepository;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -30,60 +34,63 @@ public class NoteService {
     private final NoteHandlerRegistry registry;
     private final UserRepository userRepository;
     private final CategoryService categoryService;
+    private final AuditLogRepository auditLogRepository;
+    private final NoteRevisionRepository noteRevisionRepository;
+    private final int retentionDays;
 
-    public NoteService(NoteRepository repository, NoteHandlerRegistry registry, UserRepository userRepository,
-                       CategoryService categoryService) {
+    public NoteService(NoteRepository repository,
+                       NoteHandlerRegistry registry,
+                       UserRepository userRepository,
+                       CategoryService categoryService,
+                       AuditLogRepository auditLogRepository,
+                       NoteRevisionRepository noteRevisionRepository,
+                       @Value("${notecore.trash.retention-days:30}") int retentionDays) {
         this.repository = repository;
         this.registry = registry;
         this.userRepository = userRepository;
         this.categoryService = categoryService;
+        this.auditLogRepository = auditLogRepository;
+        this.noteRevisionRepository = noteRevisionRepository;
+        this.retentionDays = retentionDays;
     }
 
     private User getUser(Long userId) {
-        if (userId == null) {
-            return userRepository.findByEmailIgnoreCase("dev@notecore.com")
-                    .orElseGet(() -> userRepository.save(new User("Dev User", "dev@notecore.com", "dummyhash")));
+        if (userId == null || userId <= 0) {
+            throw new AccessDeniedException("Usuário autenticado é obrigatório.");
         }
         return userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessRuleException("Usuário não encontrado."));
     }
 
     private Note findNoteScoped(Long id, Long userId) {
-        if (userId == null) {
-            return repository.findById(id).orElseThrow(() -> new NoteNotFoundException(id));
-        }
-        return repository.findByIdAndUser(id, getUser(userId))
+        User user = getUser(userId);
+        return repository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new NoteNotFoundException(id));
     }
 
-    @Transactional
     public NoteResponse create(NoteRequest request, Long userId) {
+        User user = getUser(userId);
         NoteTypeHandler handler = registry.get(request.type());
         handler.validate(request);
 
         String title = request.title().trim();
-        User user = getUser(userId);
-        if (userId != null) {
-            if (repository.existsByTitleIgnoreCaseAndUser(title, user)) {
-                throw new BusinessRuleException("Já existe uma nota com o título '" + title + "'");
-            }
-        } else {
-            if (repository.existsByTitleIgnoreCase(title)) {
-                throw new BusinessRuleException("Já existe uma nota com o título '" + title + "'");
-            }
+        if (repository.existsByTitleIgnoreCaseAndUserId(title, user.getId())) {
+            throw new BusinessRuleException("Já existe uma nota com o título '" + title + "'");
         }
 
         Note note = handler.create(request);
         note.setTitle(title);
         note.setCategory(request.category() != null ? request.category().trim() : null);
-        if (note.getType() != NoteType.CODE) categoryService.ensureCategory(user, note.getCategory());
+        if (note.getType() != NoteType.CODE) {
+            categoryService.ensureCategory(user, note.getCategory());
+        }
         String author = (request.author() != null && !request.author().isBlank())
                 ? request.author().trim()
-                : (user != null ? user.getName() : null);
+                : user.getName();
         note.setAuthor(author);
         note.setUrgency(request.urgency() != null ? request.urgency() : "media");
         note.setFavorite(Boolean.TRUE.equals(request.favorite()));
-        note.setDeleted(Boolean.TRUE.equals(request.deleted()));
+        applyDeletedState(note, Boolean.TRUE.equals(request.deleted()));
         note.setCompleted(Boolean.TRUE.equals(request.completed()));
         note.setUser(user);
 
@@ -91,79 +98,41 @@ public class NoteService {
             note.setTags(sanitizeTags(request.tags()));
         }
 
-        return handler.toResponse(repository.saveAndFlush(note));
+        Note saved = repository.save(note);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "NOTE_CREATE", "NOTE", saved.getId(),
+                "type=" + saved.getType() + "; title=" + saved.getTitle()));
+        return handler.toResponse(saved);
     }
 
-    @Transactional
-    public NoteResponse create(NoteRequest request) {
-        return create(request, null);
-    }
-
-    @Transactional(readOnly = true)
     public List<NoteResponse> findAll(Long userId) {
-        List<Note> notes = (userId == null)
-                ? repository.findAll()
-                : repository.findByUser(getUser(userId));
-        return notes.stream().map(this::toResponse).toList();
+        User user = getUser(userId);
+        return repository.findByUserId(user.getId()).stream().map(this::toResponse).toList();
     }
 
-    @Transactional(readOnly = true)
-    public List<NoteResponse> findAll() {
-        return findAll((Long) null);
-    }
-
-    @Transactional(readOnly = true)
     public NoteResponse findById(Long id, Long userId) {
         return toResponse(findNoteScoped(id, userId));
     }
 
-    @Transactional(readOnly = true)
-    public NoteResponse findById(Long id) {
-        return findById(id, null);
-    }
-
-    @Transactional(readOnly = true)
     public Page<NoteResponse> findAll(Pageable pageable, Long userId) {
-        Page<Note> page = (userId == null)
-                ? repository.findByDeletedFalse(pageable)
-                : repository.findByUserAndDeletedFalse(getUser(userId), pageable);
-        return page.map(this::toResponse);
+        User user = getUser(userId);
+        return repository.findByUserIdAndDeletedFalse(user.getId(), pageable).map(this::toResponse);
     }
 
-    @Transactional(readOnly = true)
-    public Page<NoteResponse> findAll(Pageable pageable) {
-        return findAll(pageable, null);
-    }
-
-    @Transactional(readOnly = true)
     public Page<NoteResponse> search(String query, Pageable pageable, Long userId) {
-        Specification<Note> spec = Specification.where(userId == null ? null : NoteSpecification.forUser(getUser(userId)))
-                .and(NoteSpecification.notDeleted())
-                .and(NoteSpecification.search(query));
-        return repository.findAll(spec, pageable).map(this::toResponse);
+        User user = getUser(userId);
+        return repository.searchByUser(user.getId(), query, pageable).map(this::toResponse);
     }
 
-    @Transactional(readOnly = true)
-    public Page<NoteResponse> search(String query, Pageable pageable) {
-        return search(query, pageable, null);
-    }
-
-    @Transactional(readOnly = true)
     public Page<NoteResponse> filter(NoteType type, String category, String author, String tag, Pageable pageable, Long userId) {
-        Specification<Note> spec = Specification.where(userId == null ? null : NoteSpecification.forUser(getUser(userId)))
-                .and(NoteSpecification.notDeleted())
-                .and(NoteSpecification.filter(type, category, author, tag));
-        return repository.findAll(spec, pageable).map(this::toResponse);
+        User user = getUser(userId);
+        return repository.filterByUser(user.getId(), type, category, author, tag, pageable).map(this::toResponse);
     }
 
-    @Transactional(readOnly = true)
-    public Page<NoteResponse> filter(NoteType type, String category, String author, String tag, Pageable pageable) {
-        return filter(type, category, author, tag, pageable, null);
-    }
-
-    @Transactional
     public NoteResponse update(Long id, NoteRequest request, Long userId) {
-        Note note = findNoteScoped(id, userId);
+        User user = getUser(userId);
+        Note note = repository.findByIdAndUserId(id, user.getId())
+                .orElseThrow(() -> new NoteNotFoundException(id));
 
         if (note.getType() != request.type()) {
             throw new BusinessRuleException("O tipo da nota não pode ser alterado (" + note.getType() + ")");
@@ -173,101 +142,86 @@ public class NoteService {
         handler.validate(request);
 
         String title = request.title().trim();
-        if (userId != null && note.getUser() != null) {
-            if (repository.existsByTitleIgnoreCaseAndIdNotAndUser(title, id, note.getUser())) {
-                throw new BusinessRuleException("Já existe uma nota com o título '" + title + "'");
-            }
-        } else {
-            if (repository.existsByTitleIgnoreCaseAndIdNot(title, id)) {
-                throw new BusinessRuleException("Já existe uma nota com o título '" + title + "'");
-            }
+        if (repository.existsByTitleIgnoreCaseAndIdNotAndUserId(title, id, user.getId())) {
+            throw new BusinessRuleException("Já existe uma nota com o título '" + title + "'");
         }
+
+        // Snapshot automático antes de mutar e sobrescrever a nota
+        noteRevisionRepository.save(NoteRevision.fromNote(note));
 
         handler.update(note, request);
         note.setTitle(title);
         note.setCategory(request.category() != null ? request.category().trim() : null);
-        if (note.getType() != NoteType.CODE) categoryService.ensureCategory(note.getUser(), note.getCategory());
+        if (note.getType() != NoteType.CODE) {
+            categoryService.ensureCategory(user, note.getCategory());
+        }
         String author = (request.author() != null && !request.author().isBlank())
                 ? request.author().trim()
-                : (note.getAuthor() != null ? note.getAuthor() : (userId != null && note.getUser() != null ? note.getUser().getName() : null));
+                : (note.getAuthor() != null ? note.getAuthor() : user.getName());
         note.setAuthor(author);
 
         if (request.urgency() != null) note.setUrgency(request.urgency());
         if (request.favorite() != null) note.setFavorite(request.favorite());
-        if (request.deleted() != null) note.setDeleted(request.deleted());
+        if (request.deleted() != null) applyDeletedState(note, request.deleted());
         if (request.completed() != null) note.setCompleted(request.completed());
 
         if (request.tags() != null) {
             note.setTags(sanitizeTags(request.tags()));
         }
 
-        return handler.toResponse(repository.saveAndFlush(note));
+        Note saved = repository.save(note);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "NOTE_UPDATE", "NOTE", saved.getId(),
+                "type=" + saved.getType() + "; title=" + saved.getTitle()));
+        return handler.toResponse(saved);
     }
 
-    @Transactional
-    public NoteResponse update(Long id, NoteRequest request) {
-        return update(id, request, null);
-    }
-
-    @Transactional
     public NoteResponse addTags(Long id, Collection<String> tags, Long userId) {
         Note note = findNoteScoped(id, userId);
-        if (tags != null) tags.forEach(note::addTag);
+        if (tags != null) {
+            tags.forEach(note::addTag);
+        }
         return toResponse(repository.save(note));
     }
 
-    @Transactional
-    public NoteResponse addTags(Long id, Collection<String> tags) {
-        return addTags(id, tags, null);
-    }
-
-    @Transactional
     public NoteResponse removeTag(Long id, String tag, Long userId) {
         Note note = findNoteScoped(id, userId);
         note.removeTag(tag);
         return toResponse(repository.save(note));
     }
 
-    @Transactional
-    public NoteResponse removeTag(Long id, String tag) {
-        return removeTag(id, tag, null);
-    }
-
-    @Transactional(readOnly = true)
     public List<String> findAllTags(Long userId) {
-        if (userId == null) {
-            return repository.findAllDistinctTags();
-        }
-        return repository.findAllDistinctTagsByUser(getUser(userId));
+        User user = getUser(userId);
+        return repository.findAllDistinctTagsByUserId(user.getId());
     }
 
-    @Transactional(readOnly = true)
-    public List<String> findAllTags() {
-        return repository.findAllDistinctTags();
-    }
-
-    @Transactional(readOnly = true)
     public List<String> findAllCategories(Long userId) {
-        if (userId == null) {
-            return repository.findAllDistinctCategories();
-        }
-        return repository.findAllDistinctCategoriesByUser(getUser(userId));
+        User user = getUser(userId);
+        return repository.findAllDistinctCategoriesByUserId(user.getId());
     }
 
-    @Transactional(readOnly = true)
-    public List<String> findAllCategories() {
-        return repository.findAllDistinctCategories();
-    }
-
-    @Transactional
     public void delete(Long id, Long userId) {
         Note note = findNoteScoped(id, userId);
         repository.delete(note);
+        auditLogRepository.save(new AuditLog(
+                note.getUserId(), "NOTE_DELETE", "NOTE", id, "deleted_permanently"));
     }
 
-    @Transactional
-    public void delete(Long id) {
-        delete(id, null);
+    private void applyDeletedState(Note note, boolean deleted) {
+        if (deleted) {
+            if (!note.isDeleted() || note.getDeletedAt() == null) {
+                LocalDateTime now = LocalDateTime.now();
+                note.setDeleted(true);
+                note.setDeletedAt(now);
+                note.setPurgeAt(now.plusDays(retentionDays));
+            } else if (note.getPurgeAt() == null) {
+                note.setPurgeAt(note.getDeletedAt().plusDays(retentionDays));
+            }
+        } else {
+            note.setDeleted(false);
+            note.setDeletedAt(null);
+            note.setPurgeAt(null);
+        }
     }
 
     private NoteResponse toResponse(Note note) {

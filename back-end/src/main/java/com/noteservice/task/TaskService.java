@@ -1,13 +1,14 @@
 package com.noteservice.task;
 
 import com.noteservice.exception.BusinessRuleException;
-import com.noteservice.exception.NoteNotFoundException;
+import com.noteservice.model.AuditLog;
+import com.noteservice.repository.AuditLogRepository;
 import com.noteservice.task.dto.TaskRequest;
 import com.noteservice.task.dto.TaskResponse;
 import com.noteservice.user.User;
 import com.noteservice.user.UserRepository;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
@@ -16,13 +17,20 @@ public class TaskService {
 
     private final TaskRepository taskRepository;
     private final UserRepository userRepository;
+    private final AuditLogRepository auditLogRepository;
 
-    public TaskService(TaskRepository taskRepository, UserRepository userRepository) {
+    public TaskService(TaskRepository taskRepository,
+                       UserRepository userRepository,
+                       AuditLogRepository auditLogRepository) {
         this.taskRepository = taskRepository;
         this.userRepository = userRepository;
+        this.auditLogRepository = auditLogRepository;
     }
 
     private User getUser(Long userId) {
+        if (userId == null || userId <= 0) {
+            throw new AccessDeniedException("Usuário autenticado é obrigatório.");
+        }
         return userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessRuleException("Usuário não encontrado."));
     }
@@ -39,22 +47,21 @@ public class TaskService {
         );
     }
 
-    @Transactional(readOnly = true)
     public List<TaskResponse> findAll(Long userId) {
-        return taskRepository.findByUserOrderByCreatedAtDesc(getUser(userId))
+        User user = getUser(userId);
+        return taskRepository.findByUserIdOrderByCreatedAtDesc(user.getId())
                 .stream()
                 .map(this::toResponse)
                 .toList();
     }
 
-    @Transactional(readOnly = true)
     public TaskResponse findById(Long id, Long userId) {
-        Task task = taskRepository.findByIdAndUser(id, getUser(userId))
+        User user = getUser(userId);
+        Task task = taskRepository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new BusinessRuleException("Tarefa não encontrada (" + id + ")"));
         return toResponse(task);
     }
 
-    @Transactional
     public TaskResponse create(TaskRequest request, Long userId) {
         User user = getUser(userId);
         Task task = new Task(
@@ -64,12 +71,15 @@ public class TaskService {
                 request.status() != null ? request.status() : "pendente",
                 user
         );
-        return toResponse(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "TASK_CREATE", "TASK", saved.getId(), "title=" + saved.getTitle()));
+        return toResponse(saved);
     }
 
-    @Transactional
     public TaskResponse update(Long id, TaskRequest request, Long userId) {
-        Task task = taskRepository.findByIdAndUser(id, getUser(userId))
+        User user = getUser(userId);
+        Task task = taskRepository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new BusinessRuleException("Tarefa não encontrada (" + id + ")"));
         if (request.title() != null && !request.title().isBlank()) {
             task.setTitle(request.title().trim());
@@ -83,14 +93,18 @@ public class TaskService {
         if (request.status() != null && !request.status().isBlank()) {
             task.setStatus(request.status());
         }
-        return toResponse(taskRepository.save(task));
+        Task saved = taskRepository.save(task);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "TASK_UPDATE", "TASK", saved.getId(), "status=" + saved.getStatus()));
+        return toResponse(saved);
     }
 
-    @Transactional
     public void delete(Long id, Long userId) {
-        Task task = taskRepository.findByIdAndUser(id, getUser(userId))
+        User user = getUser(userId);
+        Task task = taskRepository.findByIdAndUserId(id, user.getId())
                 .orElseThrow(() -> new BusinessRuleException("Tarefa não encontrada (" + id + ")"));
         taskRepository.delete(task);
+        auditLogRepository.save(new AuditLog(
+                user.getId(), "TASK_DELETE", "TASK", id, "deleted"));
     }
 }
-
