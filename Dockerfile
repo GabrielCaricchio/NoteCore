@@ -11,9 +11,13 @@ COPY back-end/mvnw back-end/mvnw
 COPY back-end/.mvn back-end/.mvn
 COPY back-end/pom.xml back-end/pom.xml
 COPY back-end/src back-end/src
+# A pasta front-end/ é a fonte principal; inclua-a no JAR servido pelo Spring.
+COPY front-end/ /workspace/back-end/src/main/resources/static/
 
 WORKDIR /workspace/back-end
-RUN chmod +x mvnw && ./mvnw clean package -DskipTests
+# O wrapper pode chegar com CRLF no contexto Docker em clones Windows, o que
+# invalida o interpretador do shebang (/bin/sh\r). Normalize antes de executar.
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw clean package -DskipTests
 
 # Estágio 2: Imagem Final Leve para Execução
 FROM eclipse-temurin:21-jre-jammy

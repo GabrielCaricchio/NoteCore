@@ -11,11 +11,23 @@ CREATE TABLE IF NOT EXISTS users (
     name           VARCHAR(100) NOT NULL,
     email          VARCHAR(150) NOT NULL,
     password_hash  VARCHAR(255) NOT NULL,
+    categories_initialized BOOLEAN NOT NULL DEFAULT FALSE,
     PRIMARY KEY (id),
     CONSTRAINT uk_user_email UNIQUE (email)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 2. Tabela Polimórfica de Notas (SINGLE_TABLE: TEXT, MARKDOWN, CHECKLIST, CODE)
+-- 2. Catálogo de categorias por usuário
+CREATE TABLE IF NOT EXISTS note_categories (
+    id      BIGINT       NOT NULL AUTO_INCREMENT,
+    name    VARCHAR(50)  NOT NULL,
+    user_id BIGINT       NOT NULL,
+    PRIMARY KEY (id),
+    CONSTRAINT uk_note_categories_user_name UNIQUE (user_id, name),
+    CONSTRAINT fk_note_categories_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE,
+    INDEX idx_note_categories_user (user_id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- 3. Tabela Polimórfica de Notas (SINGLE_TABLE: TEXT, MARKDOWN, CHECKLIST, CODE)
 CREATE TABLE IF NOT EXISTS notes (
     id                BIGINT       NOT NULL AUTO_INCREMENT,
     note_type         VARCHAR(31)  NOT NULL,
@@ -41,7 +53,7 @@ CREATE TABLE IF NOT EXISTS notes (
     INDEX idx_notes_created_at (created_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 3. Tabela de Associação de Tags (ElementCollection de Strings)
+-- 4. Tabela de Associação de Tags (ElementCollection de Strings)
 CREATE TABLE IF NOT EXISTS note_tags (
     note_id  BIGINT      NOT NULL,
     tag      VARCHAR(50) NOT NULL,
@@ -50,7 +62,7 @@ CREATE TABLE IF NOT EXISTS note_tags (
     CONSTRAINT fk_note_tags_note FOREIGN KEY (note_id) REFERENCES notes (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 4. Tabela de Itens de Checklist (ElementCollection para ChecklistNote)
+-- 5. Tabela de Itens de Checklist (ElementCollection para ChecklistNote)
 CREATE TABLE IF NOT EXISTS checklist_items (
     note_id    BIGINT       NOT NULL,
     item_text  VARCHAR(255) NULL,
@@ -59,7 +71,7 @@ CREATE TABLE IF NOT EXISTS checklist_items (
     CONSTRAINT fk_checklist_items_note FOREIGN KEY (note_id) REFERENCES notes (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- 5. Tabela de Tarefas (Sincronização com o painel de tarefas)
+-- 6. Tabela de Tarefas (Sincronização com o painel de tarefas)
 CREATE TABLE IF NOT EXISTS tasks (
     id               BIGINT       NOT NULL AUTO_INCREMENT,
     title            VARCHAR(200) NOT NULL,

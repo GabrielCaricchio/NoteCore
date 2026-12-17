@@ -56,6 +56,15 @@
   --dur: 0.16s;
 }
 
+/* Preferências de acessibilidade aplicadas ao site inteiro. */
+body { zoom: var(--app-zoom, 1); }
+.dyslexia-friendly-font body,
+.dyslexia-friendly-font body *:not(code):not(pre):not(.code-editor-input) {
+  font-family: "Atkinson Hyperlegible", "Comic Sans MS", Verdana, Arial, sans-serif;
+  letter-spacing: 0.025em;
+  word-spacing: 0.06em;
+}
+
 /* ==========================================================================
    Tema escuro — mesma paleta de marca, superfícies invertidas.
    A sidebar permanece --navy em ambos os temas (parte da identidade visual).
@@ -85,6 +94,142 @@
   --shadow-md: 0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 18px rgba(0, 0, 0, 0.42);
   --shadow-lg: 0 2px 4px rgba(0, 0, 0, 0.35), 0 18px 40px rgba(0, 0, 0, 0.55);
   --ring: 0 0 0 3px rgba(59, 130, 246, 0.35);
+}
+
+/* Alto contraste: paleta NoteCore clara e escura com pares legíveis. */
+[data-contrast="high"][data-theme="light"] {
+  color-scheme: light;
+  --navy: #1E3A5F;
+  --navy-dark: #16304F;
+  --blue: #174E8C;
+  --blue-hover: #123D70;
+  --bg: #F7F9FC;
+  --white: #FFFFFF;
+  --surface: #FFFFFF;
+  --surface-alt: #E8EEF5;
+  --blue-soft: #E4EDF8;
+  --text: #14243A;
+  --text-muted: #3C4C60;
+  --green: #17633A;
+  --green-bg: #E7F4EB;
+  --amber: #754500;
+  --amber-bg: #FFF1D6;
+  --red: #A52A2A;
+  --red-hover: #7D1F1F;
+  --red-bg: #FCEAEA;
+  --border: #718198;
+  --border-strong: #50637A;
+  --header-bg: #FFFFFF;
+  --u-baixa-text: #155C34;
+  --u-media-text: #754500;
+  --u-alta-text: #9B2727;
+  --high-contrast-action: #1E3A5F;
+  --high-contrast-action-hover: #16304F;
+  --high-contrast-action-text: #FFFFFF;
+  --high-contrast-focus: #174E8C;
+  --high-contrast-danger-action: #A52A2A;
+  --high-contrast-danger-hover: #7D1F1F;
+  --ring: 0 0 0 3px #174E8C;
+}
+
+[data-contrast="high"][data-theme="dark"] {
+  color-scheme: dark;
+  --navy: #1B3554;
+  --navy-dark: #132A45;
+  --blue: #9AC8FF;
+  --blue-hover: #BFDCFF;
+  --bg: #091321;
+  --white: #F6F8FB;
+  --surface: #101D2C;
+  --surface-alt: #1A2A3D;
+  --blue-soft: #1A3048;
+  --text: #F5F7FA;
+  --text-muted: #D2DCE7;
+  --green: #75D99A;
+  --green-bg: #142C22;
+  --amber: #FFD27A;
+  --amber-bg: #342B1B;
+  --red: #FF9999;
+  --red-hover: #FFC0C0;
+  --red-bg: #351F25;
+  --border: #8293A7;
+  --border-strong: #AEBBC9;
+  --header-bg: #101D2C;
+  --u-baixa-text: #8DE3AA;
+  --u-media-text: #FFD27A;
+  --u-alta-text: #FFAAAA;
+  --high-contrast-action: #244C73;
+  --high-contrast-action-hover: #1B3C5B;
+  --high-contrast-action-text: #FFFFFF;
+  --high-contrast-focus: #FFD27A;
+  --high-contrast-danger-action: #8B2727;
+  --high-contrast-danger-hover: #6F1E1E;
+  --ring: 0 0 0 3px #FFD27A;
+}
+
+[data-contrast="high"] .btn-primary,
+[data-contrast="high"] .sidebar-nav .nav-item.active,
+[data-contrast="high"] .filter-chip.active,
+[data-contrast="high"] .task-filter-pill.active,
+[data-contrast="high"] .settings-lang-btn.active,
+[data-contrast="high"] .lang-switch button.active {
+  background: var(--high-contrast-action);
+  border-color: var(--high-contrast-action);
+  color: var(--high-contrast-action-text);
+  box-shadow: none;
+}
+[data-contrast="high"] .avatar { background: var(--high-contrast-action); color: var(--high-contrast-action-text); }
+[data-contrast="high"] .input::placeholder { color: var(--text-muted); opacity: 1; }
+[data-contrast="high"] .sidebar { background: var(--surface-alt); color: var(--text); }
+[data-contrast="high"] .sidebar-brand span,
+[data-contrast="high"] .sidebar-nav .nav-item,
+[data-contrast="high"] .sidebar-nav .nav-item:hover,
+[data-contrast="high"] .sidebar-user .su-name,
+[data-contrast="high"] .sidebar-user .su-email,
+[data-contrast="high"] .sidebar-foot .btn-logout,
+[data-contrast="high"] .sidebar-foot .btn-logout:hover { color: var(--text); }
+[data-contrast="high"] .sidebar-nav .nav-item { border: 1px solid transparent; }
+[data-contrast="high"] .sidebar-nav .nav-item:hover,
+[data-contrast="high"] .sidebar-user,
+[data-contrast="high"] .sidebar-brand .logo-chip { background: var(--surface-alt); border-color: var(--border); }
+[data-contrast="high"] .sidebar-nav .nav-item.active { color: var(--high-contrast-action-text); }
+[data-contrast="high"] .sidebar-nav .nav-divider,
+[data-contrast="high"] .sidebar-foot { border-color: var(--border); }
+[data-contrast="high"] .login-visual { background: linear-gradient(165deg, var(--navy) 0%, var(--navy-dark) 100%); }
+[data-contrast="high"] .login-visual .lv-body p,
+[data-contrast="high"] .login-visual .lv-stat span { color: #FFFFFF; }
+[data-contrast="high"] .login-visual .lv-stats { border-color: rgba(255,255,255,0.5); }
+[data-contrast="high"] .badge-type.CHECKLIST,
+[data-contrast="high"] .badge-type.MARKDOWN,
+[data-contrast="high"] .badge-type.CODE {
+  background: var(--surface-alt);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+[data-contrast="high"] .settings-lang-btn.active { color: var(--high-contrast-action-text); }
+[data-contrast="high"] .btn-primary:hover:not(:disabled) {
+  background: var(--high-contrast-action-hover);
+  color: var(--high-contrast-action-text);
+}
+[data-contrast="high"] .btn-danger {
+  background: var(--high-contrast-danger-action);
+  border-color: var(--high-contrast-danger-action);
+  color: #FFFFFF;
+}
+[data-contrast="high"] .btn-danger:hover:not(:disabled) {
+  background: var(--high-contrast-danger-hover);
+  border-color: var(--high-contrast-danger-hover);
+  color: #FFFFFF;
+}
+[data-contrast="high"] button:disabled { opacity: 0.8; }
+[data-contrast="high"] a:focus-visible,
+[data-contrast="high"] button:focus-visible,
+[data-contrast="high"] input:focus-visible,
+[data-contrast="high"] select:focus-visible,
+[data-contrast="high"] textarea:focus-visible,
+[data-contrast="high"] [tabindex]:focus-visible {
+  outline: 3px solid var(--high-contrast-focus);
+  outline-offset: 3px;
 }
 
 * { box-sizing: border-box; }
@@ -738,6 +883,28 @@ select.input {
 }
 .settings-lang-btn:hover:not(.active) { background: var(--surface-alt); color: var(--text); border-color: var(--border-strong); }
 .settings-lang-btn.active { background: var(--navy); border-color: var(--navy); color: #FFFFFF; }
+.settings-accessibility { border-top: 1px solid var(--border); padding-top: 16px; }
+.settings-accessibility h3 { font-size: 14px; margin-bottom: 2px; }
+.settings-accessibility-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+.settings-accessibility-controls .settings-lang-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.font-scale-value { min-width: 42px; text-align: center; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+.category-input-row { display: flex; gap: 8px; align-items: stretch; }
+.category-input-row .input { flex: 1; min-width: 0; }
+.category-input-row .btn { flex-shrink: 0; }
+.category-manager-body { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }
+.category-create-form { display: flex; flex-direction: column; gap: 7px; }
+.category-create-form label { font-size: 13px; font-weight: 600; }
+.category-create-row { display: flex; gap: 8px; }
+.category-create-row .input { flex: 1; min-width: 0; }
+.category-manager-list { max-height: min(42vh, 340px); overflow-y: auto; border-top: 1px solid var(--border); }
+.category-manager-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.category-manager-name { min-width: 0; overflow-wrap: anywhere; font-size: 13px; }
+.category-row-actions { display: flex; flex-shrink: 0; gap: 6px; }
+.category-row-actions .btn-sm { padding: 5px 9px; min-height: 30px; }
+.category-manager-row.editing { align-items: flex-start; }
+.category-manager-row.editing .input { flex: 1; min-width: 0; }
+.category-manager-empty { color: var(--text-muted); font-size: 13px; }
 
 /* ==========================================================================
    Modals
@@ -1263,3 +1430,25 @@ select.input {
   }
   .note-card:hover { transform: none; }
 }
+
+/* Regras finais para componentes que possuem cores específicas por tema. */
+[data-contrast="high"] .note-type-btn.active {
+  background: var(--blue-soft);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+[data-contrast="high"][data-theme="dark"] .task-filter-pill.active {
+  background: var(--high-contrast-action);
+  color: var(--high-contrast-action-text);
+  border-color: var(--high-contrast-action);
+}
+[data-contrast="high"] .badge-type.CHECKLIST,
+[data-contrast="high"] .badge-type.MARKDOWN,
+[data-contrast="high"] .badge-type.CODE {
+  background: var(--surface-alt);
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+[data-contrast="high"] .code-view-container { border-color: var(--border-strong); }
+[data-contrast="high"] .settings-lang-btn.active { color: var(--high-contrast-action-text); }
+[data-contrast="high"] .settings-accessibility-controls .settings-lang-btn:disabled { opacity: 0.8; }

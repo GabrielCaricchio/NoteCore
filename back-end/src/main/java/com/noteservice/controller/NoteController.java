@@ -4,6 +4,7 @@ import com.noteservice.dto.NoteRequest;
 import com.noteservice.dto.NoteResponse;
 import com.noteservice.dto.TagRequest;
 import com.noteservice.model.NoteType;
+import com.noteservice.service.CategoryService;
 import com.noteservice.service.NoteService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
@@ -24,9 +25,11 @@ import java.util.List;
 public class NoteController {
 
     private final NoteService service;
+    private final CategoryService categoryService;
 
-    public NoteController(NoteService service) {
+    public NoteController(NoteService service, CategoryService categoryService) {
         this.service = service;
+        this.categoryService = categoryService;
     }
 
     private Long userId(Authentication auth) {
@@ -104,7 +107,7 @@ public class NoteController {
 
     @GetMapping("/categories")
     public ResponseEntity<List<String>> findAllCategories(Authentication auth) {
-        return ResponseEntity.ok(service.findAllCategories(userId(auth)));
+        return ResponseEntity.ok(categoryService.findAllNames(userId(auth)));
     }
 
     @PostMapping("/{id}/tags")

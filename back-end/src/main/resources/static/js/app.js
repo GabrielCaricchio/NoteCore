@@ -25,6 +25,15 @@
   function saveLang(lang) {
     try { localStorage.setItem("notecore_lang", lang); } catch (e) { /* sem storage disponível */ }
   }
+  function loadAccessibility() {
+    try {
+      return {
+        scale: Math.min(1.3, Math.max(0.9, Number(localStorage.getItem("notecore_font_scale")) || 1)),
+        dyslexiaFont: localStorage.getItem("notecore_dyslexia_font") === "true",
+        highContrast: localStorage.getItem("notecore_high_contrast") === "true"
+      };
+    } catch (e) { return { scale: 1, dyslexiaFont: false, highContrast: false }; }
+  }
   /* Sessão JWT — delegada ao módulo Auth (auth.js) */
   function loadSession() {
     return Auth.isAuthenticated() ? Auth.getUser() : null;
@@ -38,11 +47,17 @@
    * ------------------------------------------------------------------ */
   const state = {
     notes: [],   // preenchido por enterApp() via API real
+    categories: [],
+    categoriesLoaded: false,
+    categoryLoadPromise: null,
+    editingCategoryId: null,
+    deleteCategoryTargetId: null,
     tasks: [],
     users: [],   // não mais usado (autenticação real no servidor)
     currentUser: null,
     lang: loadLang(),
     theme: loadTheme(),
+    accessibility: loadAccessibility(),
     notifOpen: false,
     notifRead: false,
     section: "dashboard",
@@ -69,7 +84,7 @@
   window.getLang = function () { return state.lang; };
 
   const URGENCY_RANK = { alta: 0, media: 1, baixa: 2 };
-  const CATEGORY_KEYS = ["Financeiro", "Operações", "Recursos Humanos", "Comercial", "Jurídico", "Tecnologia", "Estratégia"];
+  const CODE_CATEGORY_KEYS = ["Financeiro", "Operações", "Recursos Humanos", "Comercial", "Jurídico", "Tecnologia", "Estratégia"];
 
   const ICONS = {
     dashboard: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>',
@@ -134,6 +149,24 @@
     } catch (e) {
       console.warn("Falha ao carregar notas do servidor:", e.message);
     }
+  }
+
+  async function reloadCategories() {
+    if (state.categoryLoadPromise) return state.categoryLoadPromise;
+    state.categoryLoadPromise = (async () => {
+      try {
+        const categories = await API.fetchCategories();
+        state.categories = Array.isArray(categories) ? categories : [];
+        state.categoriesLoaded = true;
+        return true;
+      } catch (e) {
+        console.warn("Falha ao carregar categorias do servidor:", e.message);
+        return false;
+      } finally {
+        state.categoryLoadPromise = null;
+      }
+    })();
+    return state.categoryLoadPromise;
   }
 
   /** Converte nota do formato da API REST para o formato interno do front-end. */
@@ -366,6 +399,34 @@
     state.theme = theme === "dark" ? "dark" : "light";
     document.documentElement.setAttribute("data-theme", state.theme);
     saveTheme(state.theme);
+  }
+
+  function applyAccessibility() {
+    const root = document.documentElement;
+    root.style.setProperty("--app-zoom", state.accessibility.scale);
+    root.classList.toggle("dyslexia-friendly-font", state.accessibility.dyslexiaFont);
+    root.setAttribute("data-contrast", state.accessibility.highContrast ? "high" : "normal");
+  }
+
+  function setHighContrast(enabled) {
+    state.accessibility.highContrast = enabled;
+    try { localStorage.setItem("notecore_high_contrast", String(enabled)); } catch (e) { /* sem storage disponível */ }
+    applyAccessibility();
+    if (state.section === "settings") renderApp();
+  }
+
+  function changeFontScale(amount) {
+    state.accessibility.scale = Math.min(1.3, Math.max(0.9, Math.round((state.accessibility.scale + amount) * 10) / 10));
+    try { localStorage.setItem("notecore_font_scale", String(state.accessibility.scale)); } catch (e) { /* sem storage disponível */ }
+    applyAccessibility();
+    if (state.section === "settings") renderApp();
+  }
+
+  function setDyslexiaFont(enabled) {
+    state.accessibility.dyslexiaFont = enabled;
+    try { localStorage.setItem("notecore_dyslexia_font", String(enabled)); } catch (e) { /* sem storage disponível */ }
+    applyAccessibility();
+    if (state.section === "settings") renderApp();
   }
 
   function toggleTheme() {
@@ -624,6 +685,7 @@
     state.favFilter = { sort: "recentes" };
     state.notifRead = false;
     state.editingNoteId = null;
+    state.editingCategoryId = null;
     state.viewingNoteId = null;
     state.deleteTargetId = null;
     $all(".modal-overlay.open").forEach(closeModal);
@@ -634,6 +696,9 @@
   function enterApp(user) {
     state.currentUser = user;
     state.notes = [];
+    state.categories = [];
+    state.categoriesLoaded = false;
+    state.categoryLoadPromise = null;
     state.tasks = [];
     resetSessionUiState();
     $("#loginScreen").classList.add("hidden");
@@ -646,7 +711,7 @@
     $("#headerAvatar").title = user.name;
     state.section = "dashboard";
     // Carrega notas e tarefas reais do servidor e renderiza
-    Promise.all([reloadNotes(), reloadTasks()]).then(() => renderApp());
+    Promise.all([reloadNotes(), reloadTasks(), reloadCategories()]).then(() => renderApp());
   }
 
   function exitApp() {
@@ -656,6 +721,9 @@
     clearSession();
     state.currentUser = null;
     state.notes = [];
+    state.categories = [];
+    state.categoriesLoaded = false;
+    state.categoryLoadPromise = null;
     state.tasks = [];
     resetSessionUiState();
     $("#appContent").innerHTML = "";
@@ -1278,6 +1346,28 @@
             <button type="button" class="settings-lang-btn ${state.lang === "en" ? "active" : ""}" data-set-lang="en">${t("settings.language.en")}</button>
           </div>
         </div>
+        <div class="settings-accessibility" role="group" aria-label="${t("settings.accessibility.heading")}">
+          <h3>${t("settings.accessibility.heading")}</h3>
+          <div class="settings-row">
+            <div><div class="sr-label">${t("settings.fontSize.label")}</div><div class="sr-desc">${t("settings.fontSize.desc")}</div></div>
+            <div class="settings-accessibility-controls" role="group" aria-label="${t("settings.fontSize.label")}">
+              <button type="button" class="settings-lang-btn" id="fontDecreaseBtn" aria-label="${t("settings.fontSize.decrease")}" ${state.accessibility.scale <= 0.9 ? "disabled" : ""}>A−</button>
+              <span class="font-scale-value" aria-live="polite">${Math.round(state.accessibility.scale * 100)}%</span>
+              <button type="button" class="settings-lang-btn" id="fontIncreaseBtn" aria-label="${t("settings.fontSize.increase")}" ${state.accessibility.scale >= 1.3 ? "disabled" : ""}>A+</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div><div class="sr-label">${t("settings.dyslexiaFont.label")}</div><div class="sr-desc">${t("settings.dyslexiaFont.desc")}</div></div>
+            <div class="settings-accessibility-controls">
+              <button type="button" class="settings-lang-btn ${!state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="normal" aria-pressed="${!state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.normal")}</button>
+              <button type="button" class="settings-lang-btn ${state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="friendly" aria-pressed="${state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.friendly")}</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <div><div class="sr-label">${t("settings.highContrast.label")}</div><div class="sr-desc">${t("settings.highContrast.desc")}</div></div>
+            <button type="button" class="toggle-switch ${state.accessibility.highContrast ? "on" : ""}" id="highContrastToggleBtn" role="switch" aria-checked="${state.accessibility.highContrast}" aria-label="${t("settings.highContrast.label")}"></button>
+          </div>
+        </div>
       </div>
     `;
   }
@@ -1327,6 +1417,14 @@
 
     const themeBtn = $("#themeToggleBtn", content);
     if (themeBtn) themeBtn.addEventListener("click", toggleTheme);
+
+    const fontDecreaseBtn = $("#fontDecreaseBtn", content);
+    if (fontDecreaseBtn) fontDecreaseBtn.addEventListener("click", () => changeFontScale(-0.1));
+    const fontIncreaseBtn = $("#fontIncreaseBtn", content);
+    if (fontIncreaseBtn) fontIncreaseBtn.addEventListener("click", () => changeFontScale(0.1));
+    $all("[data-font-mode]", content).forEach(btn => btn.addEventListener("click", () => setDyslexiaFont(btn.dataset.fontMode === "friendly")));
+    const contrastBtn = $("#highContrastToggleBtn", content);
+    if (contrastBtn) contrastBtn.addEventListener("click", () => setHighContrast(!state.accessibility.highContrast));
 
     $all("[data-set-lang]", content).forEach(btn => {
       btn.addEventListener("click", () => setLang(btn.dataset.setLang));
@@ -1533,13 +1631,17 @@
   /* ------------------------------------------------------------------ *
    * Modal: criar / editar nota e tipos polimórficos
    * ------------------------------------------------------------------ */
-  function renderCategoryOptions(selected) {
+  function renderCategoryOptions(selected, type) {
     const select = $("#noteCategoryInput");
     const normalizedSelected = (selected || "").trim();
     let optionsHtml = `<option value="">${t("field.category.placeholder")}</option>`;
+    const noteType = type || state.noteType;
+    const categoryNames = noteType === "CODE"
+      ? CODE_CATEGORY_KEYS
+      : state.categories.map(category => category.name);
 
     let found = false;
-    CATEGORY_KEYS.forEach(cat => {
+    categoryNames.forEach(cat => {
       const isSel = cat.toLowerCase() === normalizedSelected.toLowerCase();
       if (isSel) found = true;
       optionsHtml += `<option value="${escapeHtml(cat)}" ${isSel ? "selected" : ""}>${escapeHtml(categoryLabel(cat))}</option>`;
@@ -1551,8 +1653,191 @@
     select.innerHTML = optionsHtml;
   }
 
+  function renderCategoryManager() {
+    const list = $("#categoryManagerList");
+    const empty = $("#categoryManagerEmpty");
+    empty.classList.toggle("hidden", state.categories.length > 0);
+    list.innerHTML = state.categories.map(category => {
+      const id = escapeHtml(category.id);
+      const isEditing = String(state.editingCategoryId) === String(category.id);
+      if (isEditing) {
+        return `
+          <div class="category-manager-row editing" role="listitem" data-category-id="${id}">
+            <input class="input" data-category-edit-input maxlength="50" value="${escapeHtml(category.name)}" aria-label="${escapeHtml(t("category.nameLabel"))}">
+            <div class="category-row-actions">
+              <button type="button" class="btn btn-primary btn-sm" data-category-action="save" aria-label="${escapeHtml(t("category.save"))}">${t("category.save")}</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-category-action="cancel" aria-label="${escapeHtml(t("btn.cancel"))}">${t("btn.cancel")}</button>
+            </div>
+          </div>`;
+      }
+      return `
+        <div class="category-manager-row" role="listitem" data-category-id="${id}">
+          <span class="category-manager-name">${escapeHtml(categoryLabel(category.name))}</span>
+          <div class="category-row-actions">
+            <button type="button" class="btn btn-secondary btn-sm" data-category-action="edit" aria-label="${escapeHtml(t("category.renameAria", { name: category.name }))}">${t("category.rename")}</button>
+            <button type="button" class="btn btn-danger btn-sm" data-category-action="delete" aria-label="${escapeHtml(t("category.removeAria", { name: category.name }))}">${t("category.remove")}</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  function openCategoryManager() {
+    state.editingCategoryId = null;
+    renderCategoryManager();
+    openModal($("#categoryManagerOverlay"));
+    setTimeout(() => $("#newCategoryNameInput").focus(), 60);
+  }
+
+  async function createCategoryFromForm(e) {
+    e.preventDefault();
+    const input = $("#newCategoryNameInput");
+    const name = input.value.trim();
+    if (!name) return;
+
+    const button = $("#categoryCreateForm button[type='submit']");
+    button.disabled = true;
+    try {
+      const created = await API.createCategory(name);
+      state.categories.push(created);
+      state.categories.sort((a, b) => a.name.localeCompare(b.name));
+      state.categoriesLoaded = true;
+      input.value = "";
+      renderCategoryOptions(created.name, state.noteType);
+      renderCategoryManager();
+      toast(t("toast.categoryAdded"), "success");
+    } catch (err) {
+      toast(err.message || t("toast.categoryError"), "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  async function saveCategoryRename(id) {
+    const row = $all("[data-category-id]", $("#categoryManagerList"))
+      .find(item => item.dataset.categoryId === String(id));
+    const input = row && $("[data-category-edit-input]", row);
+    const name = input ? input.value.trim() : "";
+    if (!name) {
+      if (input) input.focus();
+      return;
+    }
+
+    const category = state.categories.find(item => String(item.id) === String(id));
+    if (!category) return;
+    const oldName = category.name;
+    const selectedName = $("#noteCategoryInput").value;
+    const button = $("[data-category-action='save']", row);
+    if (button) button.disabled = true;
+
+    try {
+      const updated = await API.updateCategory(id, name);
+      state.categories = state.categories.map(item => String(item.id) === String(id) ? updated : item)
+        .sort((a, b) => a.name.localeCompare(b.name));
+      state.editingCategoryId = null;
+      const nextSelection = selectedName.toLowerCase() === oldName.toLowerCase() ? updated.name : selectedName;
+      renderCategoryOptions(nextSelection, state.noteType);
+      renderCategoryManager();
+      await reloadNotes();
+      renderApp();
+      toast(t("toast.categoryUpdated"), "success");
+    } catch (err) {
+      toast(err.message || t("toast.categoryError"), "error");
+      if (button) button.disabled = false;
+    }
+  }
+
+  function removeCategory(id) {
+    const category = state.categories.find(item => String(item.id) === String(id));
+    if (!category) return;
+
+    state.deleteCategoryTargetId = id;
+    $("#categoryRemoveMessage").textContent = t("category.removeConfirm", { name: category.name });
+    openModal($("#categoryRemoveModalOverlay"));
+    setTimeout(() => $("#cancelCategoryRemoveBtn").focus(), 60);
+  }
+
+  async function confirmRemoveCategory() {
+    const id = state.deleteCategoryTargetId;
+    const category = state.categories.find(item => String(item.id) === String(id));
+    if (!category) {
+      closeModal($("#categoryRemoveModalOverlay"));
+      return;
+    }
+
+    const button = $("#confirmCategoryRemoveBtn");
+    button.disabled = true;
+
+    try {
+      await API.deleteCategory(id);
+      closeModal($("#categoryRemoveModalOverlay"));
+      state.categories = state.categories.filter(item => String(item.id) !== String(id));
+      state.editingCategoryId = null;
+      const selectedName = $("#noteCategoryInput").value;
+      const nextSelection = selectedName.toLowerCase() === category.name.toLowerCase() ? "" : selectedName;
+      renderCategoryOptions(nextSelection, state.noteType);
+      renderCategoryManager();
+      await reloadNotes();
+      renderApp();
+      toast(t("toast.categoryRemoved"), "success");
+    } catch (err) {
+      toast(err.message || t("toast.categoryError"), "error");
+    } finally {
+      button.disabled = false;
+    }
+  }
+
+  function handleCategoryManagerClick(e) {
+    const button = e.target.closest("[data-category-action]");
+    if (!button) return;
+    const row = button.closest("[data-category-id]");
+    const id = row && row.dataset.categoryId;
+    if (!id) return;
+
+    switch (button.dataset.categoryAction) {
+      case "edit":
+        state.editingCategoryId = id;
+        renderCategoryManager();
+        $("[data-category-edit-input]", $("#categoryManagerList")).focus();
+        break;
+      case "cancel":
+        state.editingCategoryId = null;
+        renderCategoryManager();
+        break;
+      case "save":
+        saveCategoryRename(id);
+        break;
+      case "delete":
+        removeCategory(id);
+        break;
+    }
+  }
+
+  function initCategoryManagerEvents() {
+    $("#manageCategoriesBtn").addEventListener("click", openCategoryManager);
+    $("#categoryCreateForm").addEventListener("submit", createCategoryFromForm);
+    $("#categoryManagerList").addEventListener("click", handleCategoryManagerClick);
+    $("#confirmCategoryRemoveBtn").addEventListener("click", confirmRemoveCategory);
+    $("#categoryManagerList").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && e.target.matches("[data-category-edit-input]")) {
+        e.preventDefault();
+        const row = e.target.closest("[data-category-id]");
+        if (row) saveCategoryRename(row.dataset.categoryId);
+      }
+    });
+  }
+
   function setNoteType(type) {
-    state.noteType = type || "TEXT";
+    const nextType = type || "TEXT";
+    let selectedCategory = $("#noteCategoryInput").value;
+    if (!state.editingNoteId && state.noteType !== nextType && selectedCategory) {
+      const validCategories = nextType === "CODE"
+        ? CODE_CATEGORY_KEYS
+        : state.categories.map(category => category.name);
+      if (!validCategories.some(category => category.toLowerCase() === selectedCategory.toLowerCase())) {
+        selectedCategory = "";
+      }
+    }
+    state.noteType = nextType;
     $all(".note-type-btn").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.type === state.noteType);
     });
@@ -1566,6 +1851,8 @@
     secCl.classList.toggle("hidden", state.noteType !== "CHECKLIST");
     secMd.classList.toggle("hidden", state.noteType !== "MARKDOWN");
     secCode.classList.toggle("hidden", state.noteType !== "CODE");
+    $("#manageCategoriesBtn").classList.toggle("hidden", state.noteType === "CODE");
+    renderCategoryOptions(selectedCategory, state.noteType);
 
     if (state.noteType === "CHECKLIST") {
       renderModalChecklistItems();
@@ -1669,7 +1956,12 @@
     textarea.setSelectionRange(start + cursorOffset, start + cursorOffset);
   }
 
-  function openNoteModal(mode, id) {
+  async function openNoteModal(mode, id) {
+    if (!state.categoriesLoaded && !(await reloadCategories())) {
+      toast(t("toast.categoryLoadError"), "error");
+      return;
+    }
+
     state.editingNoteId = mode === "edit" ? id : null;
     const overlay = $("#noteModalOverlay");
     const titleInput = $("#noteTitleInput");
@@ -1694,7 +1986,6 @@
       $("#noteModalTitle").textContent = t("modal.editNote.title");
       $("#saveNoteBtn").textContent = t("btn.saveChanges");
       titleInput.value = note.title || "";
-      renderCategoryOptions(note.category);
       dateInput.value = note.date || daysAgoISO(0);
       state.formTags = (note.tags || []).slice();
       state.formUrgency = note.urgency || "media";
@@ -1727,6 +2018,7 @@
         state.formChecklistItems = [];
       }
       setNoteType(type);
+      renderCategoryOptions(note.category, type);
 
       // Trava alteração de tipo na edição (regra de negócio proíbe mutação de tipo)
       $all(".note-type-btn").forEach(btn => {
@@ -1741,11 +2033,11 @@
       mdInput.value = "";
       codeInput.value = "";
       state.formChecklistItems = [];
-      renderCategoryOptions("");
       dateInput.value = daysAgoISO(0);
       state.formTags = [];
       state.formUrgency = "media";
       setNoteType("TEXT");
+      renderCategoryOptions("");
 
       $all(".note-type-btn").forEach(btn => {
         btn.disabled = false;
@@ -2435,9 +2727,12 @@
   function closeModal(overlay) {
     if (!overlay) return;
     overlay.classList.remove("open");
-    document.body.style.overflow = "";
+    if (!$all(".modal-overlay.open").length) document.body.style.overflow = "";
     if (overlay.id === "noteModalOverlay") {
       state.editingNoteId = null;
+    }
+    if (overlay.id === "categoryRemoveModalOverlay") {
+      state.deleteCategoryTargetId = null;
     }
   }
 
@@ -2498,6 +2793,7 @@
    * ------------------------------------------------------------------ */
   document.addEventListener("DOMContentLoaded", () => {
     applyTheme(state.theme);
+    applyAccessibility();
     applyStaticTranslations();
 
     initLangSwitch();
@@ -2508,6 +2804,7 @@
     initChromeEvents();
     initGlobalModalEvents();
     initNoteModalStaticEvents();
+    initCategoryManagerEvents();
     initTaskModalStaticEvents();
     initViewModalEvents();
     initDeleteModalEvents();

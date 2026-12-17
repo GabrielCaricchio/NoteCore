@@ -19,6 +19,11 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.NOT_FOUND, List.of(ex.getMessage()));
     }
 
+    @ExceptionHandler(CategoryNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleCategoryNotFound(CategoryNotFoundException ex) {
+        return build(HttpStatus.NOT_FOUND, List.of(ex.getMessage()));
+    }
+
     @ExceptionHandler(InvalidNoteException.class)
     public ResponseEntity<ErrorResponse> handleInvalid(InvalidNoteException ex) {
         return build(HttpStatus.BAD_REQUEST, List.of(ex.getMessage()));
