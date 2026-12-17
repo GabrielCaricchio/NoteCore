@@ -1,0 +1,31 @@
+# Git & CI/CD
+.git/
+.github/
+.gitignore
+.vercel/
+
+# Build & local artifacts
+back-end/target/
+data/
+*.log
+*.mv.db
+*.trace.db
+notecore-mysql-data/
+
+# IDEs & OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+*.swp
+
+# Environment & Secrets (keep .env.example)
+.env
+.env.*
+!.env.example
+firebase-service-account*.json
+*serviceAccount*.json
+
+# Documentation & Specs
+docs/
+*.md

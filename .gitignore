@@ -14,12 +14,17 @@ target/
 # Logs
 *.log
 
+# Vercel CLI local
+.vercel/
+
 # Arquivos sensíveis e credenciais (NÃO publicar no GitHub)
 .env
 .env.local
 .env.*.local
+firebase-service-account*.json
+*serviceAccount*.json
 
-# Banco de dados local persistente (H2 / MySQL)
+# Banco de dados local persistente (legado)
 data/
 *.mv.db
 *.trace.db
