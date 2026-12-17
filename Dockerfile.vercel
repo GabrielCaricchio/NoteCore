@@ -20,14 +20,15 @@ WORKDIR /workspace/back-end
 # Normaliza CRLF em mvnw (contexto Windows) e empacota o fat JAR
 RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw clean package -B -DskipTests
 
-# Estágio 2: Runtime Seguro e Não-Root
-FROM eclipse-temurin:21-jre-alpine
+# Estágio 2: Runtime Seguro (glibc jammy para compatibilidade nativa com gRPC/Netty tcnative do Firebase Admin) e Não-Root
+FROM eclipse-temurin:21-jre-jammy
 
 # Instala curl para HEALTHCHECK
-RUN apk add --no-cache curl
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/*
 
 # Cria grupo e usuário dedicados não-root (UID/GID 10001)
-RUN addgroup -S -g 10001 notecore && adduser -S -u 10001 -G notecore notecore
+RUN groupadd -r -g 10001 notecore && useradd -r -u 10001 -g notecore -s /usr/sbin/nologin notecore
 
 WORKDIR /app
 
