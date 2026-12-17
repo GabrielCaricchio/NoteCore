@@ -1,6 +1,7 @@
 package com.noteservice.config;
 
 import com.noteservice.auth.JwtFilter;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -21,8 +22,8 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
-import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
@@ -92,25 +93,54 @@ public class SecurityConfig {
 
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
-        CorsConfiguration config = new CorsConfiguration();
         List<String> origins = splitCsv(allowedOriginsRaw);
         List<String> patterns = splitCsv(allowedOriginPatternsRaw);
 
-        if (!origins.isEmpty()) {
-            config.setAllowedOrigins(origins);
-        } else {
-            config.setAllowedOrigins(List.of());
-        }
-        if (!patterns.isEmpty()) {
-            config.setAllowedOriginPatterns(patterns);
+        return request -> {
+            CorsConfiguration config = new CorsConfiguration();
+            List<String> allowedOrigins = new ArrayList<>(origins);
+            String requestOrigin = request.getHeader("Origin");
+
+            // POST requests carry Origin even when the page and API share an origin.
+            // Allow that exact origin when it matches the request host, including behind a proxy.
+            if (isSameOriginRequest(request, requestOrigin) && !allowedOrigins.contains(requestOrigin)) {
+                allowedOrigins.add(requestOrigin);
+            }
+
+            config.setAllowedOrigins(allowedOrigins);
+            if (!patterns.isEmpty()) {
+                config.setAllowedOriginPatterns(patterns);
+            }
+            config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+            config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
+            config.setAllowCredentials(false);
+            return config;
+        };
+    }
+
+    private boolean isSameOriginRequest(HttpServletRequest request, String origin) {
+        if (origin == null || origin.isBlank() || "null".equalsIgnoreCase(origin)) {
+            return false;
         }
 
-        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "Accept"));
-        config.setAllowCredentials(false);
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
-        source.registerCorsConfiguration("/**", config);
-        return source;
+        String scheme = firstHeaderValue(request.getHeader("X-Forwarded-Proto"));
+        if (scheme == null) {
+            scheme = request.getScheme();
+        }
+
+        String host = firstHeaderValue(request.getHeader("X-Forwarded-Host"));
+        if (host == null) {
+            host = firstHeaderValue(request.getHeader("Host"));
+        }
+        return host != null && origin.equalsIgnoreCase(scheme + "://" + host);
+    }
+
+    private String firstHeaderValue(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String first = value.split(",", 2)[0].trim();
+        return first.isEmpty() ? null : first;
     }
 
     private List<String> splitCsv(String raw) {
