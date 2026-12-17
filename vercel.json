@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "schedules": {
+    "purge-trash": {
+      "schedule": "0 3 * * *",
+      "path": "/api/internal/purge-trash",
+      "requestMethod": "POST"
+    }
+  }
+}

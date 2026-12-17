@@ -1,0 +1,61 @@
+rules_version = '2';
+
+// =============================================================================
+// NoteCore — Cloud Firestore Security Rules (Fail-Closed / Zero-Trust)
+// =============================================================================
+// Arquitetura de Acesso (SDD 01 & SDD 02 Seção 8):
+//   - Todo acesso ao Cloud Firestore ocorre EXCLUSIVAMENTE no back-end Java
+//     Spring Boot via Firebase Admin SDK (Service Account com privilégios IAM
+//     de servidor, que ignora regras de cliente).
+//   - O front-end (front-end/js/api.js) comunica-se exclusivamente com a API
+//     REST Spring Boot usando JWT próprio (HMAC-SHA256), nunca com o SDK
+//     cliente do Firestore.
+//
+// Assumed Data Model (gerenciado exclusivamente pelo back-end Admin SDK):
+//   - Collection: counters/{entityName}
+//       Fields: value (number/Long, required)
+//   - Collection: users/{id}
+//       Fields: id (number), name (string, <=100), email (string, <=150),
+//               emailLower (string), passwordHash (string - PII/sensível),
+//               categoriesInitialized (bool), createdAt (timestamp),
+//               updatedAt (timestamp), lastLoginAt (timestamp, opt),
+//               failedLoginAttempts (int), lockedUntil (timestamp, opt)
+//   - Collection: notes/{id}
+//       Fields: id (number), noteType (TEXT|MARKDOWN|CHECKLIST|CODE),
+//               title (string, <=120), titleLower (string), category (string, opt),
+//               categoryLower (string, opt), author (string, opt),
+//               authorLower (string, opt), tags (list<string>), content (string, opt),
+//               items (list<map>, opt), favorite (bool), deleted (bool),
+//               completed (bool), deletedAt (timestamp, opt),
+//               purgeAt (timestamp, opt), urgency (alta|media|baixa),
+//               userId (number), createdAt (timestamp), updatedAt (timestamp)
+//   - Collection: tasks/{id}
+//       Fields: id (number), title (string, <=200), relatedNoteId (number, opt),
+//               date (string, opt), status (pendente|andamento|concluida),
+//               userId (number), createdAt (timestamp), updatedAt (timestamp)
+//   - Collection: note_categories/{id}
+//       Fields: id (number), name (string, <=50), nameLower (string),
+//               userId (number), createdAt (timestamp), updatedAt (timestamp)
+//   - Collection: audit_logs/{id}
+//       Fields: id (number), userId (number, opt), action (string),
+//               targetType (string), targetId (number, opt), details (string, opt),
+//               createdAt (timestamp)
+//   - Collection: note_revisions/{id}
+//       Fields: id (number), noteId (number), userId (number), noteType (string),
+//               title (string), category (string, opt), author (string, opt),
+//               tags (list<string>), content (string, opt), items (list<map>, opt),
+//               urgency (string), favorite (bool), deleted (bool),
+//               completed (bool), savedAt (timestamp)
+//
+// Política:
+//   - Bloqueia 100% de leituras e escritas diretas de qualquer SDK cliente
+//     (web/mobile/REST público), mesmo se projectId/apiKey forem descobertos.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

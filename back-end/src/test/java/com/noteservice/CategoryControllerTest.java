@@ -1,14 +1,17 @@
 package com.noteservice;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.noteservice.auth.JwtUtil;
 import com.noteservice.dto.NoteRequest;
+import com.noteservice.model.AuditLog;
 import com.noteservice.model.CodeNote;
 import com.noteservice.model.Note;
-import com.noteservice.model.TextNote;
 import com.noteservice.model.NoteType;
+import com.noteservice.model.TextNote;
+import com.noteservice.repository.AuditLogRepository;
 import com.noteservice.repository.NoteRepository;
+import com.noteservice.repository.inmemory.InMemoryStoreResetter;
 import com.noteservice.service.NoteService;
 import com.noteservice.user.User;
 import com.noteservice.user.UserRepository;
@@ -20,10 +23,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,13 +36,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @org.springframework.test.context.ActiveProfiles("test")
-@Transactional
 class CategoryControllerTest {
 
     @Autowired private MockMvc mockMvc;
@@ -48,14 +51,16 @@ class CategoryControllerTest {
     @Autowired private UserRepository userRepository;
     @Autowired private NoteRepository noteRepository;
     @Autowired private NoteService noteService;
+    @Autowired private AuditLogRepository auditLogRepository;
+    @Autowired private InMemoryStoreResetter storeResetter;
 
     private User user;
     private String token;
 
     @BeforeEach
     void setUp() {
-        user = userRepository.findByEmailIgnoreCase("categories@notecore.com")
-                .orElseGet(() -> userRepository.save(new User("Category User", "categories@notecore.com", "hash")));
+        storeResetter.clearAll();
+        user = userRepository.save(new User("Category User", "categories@notecore.com", "hash"));
         token = jwtUtil.generateToken(user.getId(), user.getEmail(), user.getName());
     }
 
@@ -78,13 +83,17 @@ class CategoryControllerTest {
 
         mockMvc.perform(get("/api/categories").header("Authorization", bearer()))
                 .andExpect(status().isOk())
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("X-Frame-Options", "DENY"))
+                .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")))
                 .andExpect(jsonPath("$", hasSize(8)))
                 .andExpect(jsonPath("$[*].name", hasItem("Pessoal")))
                 .andExpect(jsonPath("$[*].name", org.hamcrest.Matchers.not(hasItem("Python"))));
     }
 
     @Test
-    @DisplayName("Creates, renames, and removes a category while updating only non-code notes")
+    @DisplayName("Creates, renames, and removes a category while updating only non-code notes and recording AuditLog")
     void managesCategoriesAndUpdatesExistingNotes() throws Exception {
         String created = mockMvc.perform(post("/api/categories")
                         .header("Authorization", bearer())
@@ -119,6 +128,14 @@ class CategoryControllerTest {
         assertNull(noteRepository.findById(text.getId()).orElseThrow().getCategory());
         assertNull(noteRepository.findById(trashed.getId()).orElseThrow().getCategory());
         assertEquals("Projetos", noteRepository.findById(code.getId()).orElseThrow().getCategory());
+
+        List<AuditLog> logs = auditLogRepository.findByUserIdOrderByCreatedAtDesc(user.getId(), 20);
+        assertTrue(logs.stream().anyMatch(l ->
+                "CATEGORY_CREATE".equals(l.getAction()) && "CATEGORY".equals(l.getTargetType()) && l.getTargetId().equals(categoryId)));
+        assertTrue(logs.stream().anyMatch(l ->
+                "CATEGORY_RENAME".equals(l.getAction()) && "CATEGORY".equals(l.getTargetType()) && l.getTargetId().equals(categoryId)));
+        assertTrue(logs.stream().anyMatch(l ->
+                "CATEGORY_DELETE".equals(l.getAction()) && "CATEGORY".equals(l.getTargetType()) && l.getTargetId().equals(categoryId)));
     }
 
     @Test
@@ -170,6 +187,12 @@ class CategoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].name", org.hamcrest.Matchers.not(hasItem("Confidencial"))));
 
+        mockMvc.perform(put("/api/categories/{id}", categoryId)
+                        .header("Authorization", "Bearer " + otherToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Invadida\"}"))
+                .andExpect(status().isNotFound());
+
         mockMvc.perform(delete("/api/categories/{id}", categoryId).header("Authorization", "Bearer " + otherToken))
                 .andExpect(status().isNotFound());
     }
@@ -205,6 +228,21 @@ class CategoryControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$", hasSize(6)))
                 .andExpect(jsonPath("$[*].name", org.hamcrest.Matchers.not(hasItem("Financeiro"))));
+    }
+
+    @Test
+    @DisplayName("Returns 401 Unauthorized without JWT on /api/categories/**")
+    void returns401WithoutJwt() throws Exception {
+        mockMvc.perform(get("/api/categories")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/categories")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Teste\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(put("/api/categories/1")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"Teste\"}"))
+                .andExpect(status().isUnauthorized());
+        mockMvc.perform(delete("/api/categories/1")).andExpect(status().isUnauthorized());
     }
 
     private NoteRequest note(NoteType type, String title, String category, boolean deleted) {

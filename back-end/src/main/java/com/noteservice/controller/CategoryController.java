@@ -6,8 +6,8 @@ import com.noteservice.service.CategoryService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -21,7 +21,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/categories")
-@CrossOrigin(origins = "*")
 public class CategoryController {
 
     private final CategoryService service;
@@ -54,9 +53,15 @@ public class CategoryController {
     }
 
     private Long userId(Authentication auth) {
-        if (auth == null || auth.getPrincipal() == null) return null;
-        if (auth.getPrincipal() instanceof Long id) return id;
-        if (auth.getPrincipal() instanceof Number number) return number.longValue();
-        return null;
+        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null) {
+            throw new AuthenticationCredentialsNotFoundException("Autenticação obrigatória.");
+        }
+        if (auth.getPrincipal() instanceof Number number) {
+            long id = number.longValue();
+            if (id > 0) {
+                return id;
+            }
+        }
+        throw new AuthenticationCredentialsNotFoundException("Principal de autenticação inválido.");
     }
 }

@@ -14,13 +14,16 @@ import java.util.Map;
 @Component
 public class JwtUtil {
 
-    @Value("${notecore.jwt.secret:notecore-default-secret-key-must-be-at-least-32-chars}")
+    @Value("${notecore.jwt.secret:}")
     private String secret;
 
     @Value("${notecore.jwt.expiration-ms:86400000}")
     private long expirationMs;
 
     private SecretKey getKey() {
+        if (secret == null || secret.isBlank() || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("notecore.jwt.secret não configurado ou menor que 32 bytes.");
+        }
         return Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
     }
 

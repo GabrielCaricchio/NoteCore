@@ -1,0 +1,51 @@
+# ==============================================================================
+# NoteCore — Dockerfile Multi-Stage para Vercel (Spring Boot + Front-end + JRE)
+# ==============================================================================
+
+# Estágio 1: Build da Aplicação
+FROM eclipse-temurin:21-jdk-jammy AS builder
+WORKDIR /workspace
+
+# Copia apenas os arquivos necessários para maximizar cache de camadas
+COPY back-end/mvnw back-end/mvnw
+COPY back-end/.mvn back-end/.mvn
+COPY back-end/pom.xml back-end/pom.xml
+COPY back-end/src back-end/src
+
+# Copia os arquivos estáticos do front-end para classpath:/static/ apenas no build
+COPY front-end/ /workspace/back-end/src/main/resources/static/
+
+WORKDIR /workspace/back-end
+
+# Normaliza CRLF em mvnw (contexto Windows) e empacota o fat JAR
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw && ./mvnw clean package -B -DskipTests
+
+# Estágio 2: Runtime Seguro (glibc jammy para compatibilidade nativa com gRPC/Netty tcnative do Firebase Admin) e Não-Root
+FROM eclipse-temurin:21-jre-jammy
+
+# Instala curl para HEALTHCHECK
+RUN apt-get update && apt-get install -y --no-install-recommends curl \
+  && rm -rf /var/lib/apt/lists/*
+
+# Cria grupo e usuário dedicados não-root (UID/GID 10001)
+RUN groupadd -r -g 10001 notecore && useradd -r -u 10001 -g notecore -s /usr/sbin/nologin notecore
+
+WORKDIR /app
+
+# Copia o artefato compilado com ownership do usuário não-root
+COPY --from=builder --chown=notecore:notecore /workspace/back-end/target/note-service-1.0.0.jar /app/notecore.jar
+
+# Executa como usuário não-root
+USER 10001:10001
+
+# Porta e perfil padrão de produção
+ENV PORT=80
+ENV SPRING_PROFILES_ACTIVE=prod
+EXPOSE 80
+
+# Healthcheck nativo do contêiner
+HEALTHCHECK --interval=30s --timeout=5s --start-period=25s --retries=3 \
+  CMD curl -fsS "http://127.0.0.1:${PORT}/api/health" >/dev/null || exit 1
+
+# Entrypoint otimizado para contêiner Java 21
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/notecore.jar"]

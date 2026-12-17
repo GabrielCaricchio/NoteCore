@@ -12,6 +12,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
@@ -21,7 +22,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/notes")
-@CrossOrigin(origins = "*")
 public class NoteController {
 
     private final NoteService service;
@@ -33,16 +33,16 @@ public class NoteController {
     }
 
     private Long userId(Authentication auth) {
-        if (auth == null || auth.getPrincipal() == null) {
-            return null;
-        }
-        if (auth.getPrincipal() instanceof Long l) {
-            return l;
+        if (auth == null || !auth.isAuthenticated() || auth.getPrincipal() == null) {
+            throw new AuthenticationCredentialsNotFoundException("Autenticação obrigatória.");
         }
         if (auth.getPrincipal() instanceof Number n) {
-            return n.longValue();
+            long id = n.longValue();
+            if (id > 0) {
+                return id;
+            }
         }
-        return null;
+        throw new AuthenticationCredentialsNotFoundException("Principal de autenticação inválido.");
     }
 
     @PostMapping
@@ -111,7 +111,7 @@ public class NoteController {
     }
 
     @PostMapping("/{id}/tags")
-    public ResponseEntity<NoteResponse> addTags(@PathVariable Long id, @RequestBody TagRequest req, Authentication auth) {
+    public ResponseEntity<NoteResponse> addTags(@PathVariable Long id, @Valid @RequestBody TagRequest req, Authentication auth) {
         return ResponseEntity.ok(service.addTags(id, req.tags(), userId(auth)));
     }
 

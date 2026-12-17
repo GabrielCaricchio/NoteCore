@@ -1,0 +1,108 @@
+name: CI/CD NoteCore (Vercel)
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+  pull_request:
+    branches:
+      - main
+      - dev
+  workflow_dispatch:
+
+concurrency:
+  group: vercel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: TDD & Docker Build Gate
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 21 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'maven'
+          cache-dependency-path: 'back-end/pom.xml'
+
+      - name: Run unit and integration tests
+        run: cd back-end && chmod +x mvnw && ./mvnw -B test
+
+      - name: Build Docker image (Dockerfile.vercel)
+        run: docker build -f Dockerfile.vercel -t notecore:ci .
+
+      - name: Verify non-root container user
+        run: |
+          docker run --rm --entrypoint id notecore:ci
+          USER_ID=$(docker run --rm --entrypoint id notecore:ci -u)
+          test "$USER_ID" = "10001"
+
+  deploy-preview:
+    name: Deploy Preview (Vercel)
+    needs: test
+    if: >-
+      (github.event_name == 'pull_request' ||
+       (github.event_name == 'push' && github.ref != 'refs/heads/main') ||
+       (github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main')) &&
+      secrets.VERCEL_TOKEN != '' &&
+      secrets.VERCEL_ORG_ID != '' &&
+      secrets.VERCEL_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@69.4.0
+
+      - name: Pull Vercel Preview environment
+        run: vercel pull --yes --environment=preview
+
+      - name: Deploy Preview to Vercel
+        run: |
+          DEPLOY_URL=$(vercel deploy --yes)
+          echo "Preview URL: ${DEPLOY_URL}"
+          curl -fsS "${DEPLOY_URL}/api/health" || echo "Preview health check skipped or protected"
+
+  deploy-production:
+    name: Deploy Production (Vercel)
+    needs: test
+    if: >-
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) &&
+      secrets.VERCEL_TOKEN != '' &&
+      secrets.VERCEL_ORG_ID != '' &&
+      secrets.VERCEL_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Vercel CLI
+        run: npm install -g vercel@69.4.0
+
+      - name: Pull Vercel Production environment
+        run: vercel pull --yes --environment=production
+
+      - name: Deploy Production to Vercel
+        run: |
+          DEPLOY_URL=$(vercel deploy --prod --yes)
+          echo "Production URL: ${DEPLOY_URL}"
+          curl -fsS "${DEPLOY_URL}/api/health"
