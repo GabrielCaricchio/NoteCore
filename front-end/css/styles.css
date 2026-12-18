@@ -96,6 +96,12 @@ body { zoom: var(--app-zoom, 1); }
   letter-spacing: 0;
   word-spacing: 0.02em;
 }
+/* Transição curta e suave na troca da fonte amigável (sem fade de
+   opacidade, que passa sensação de tela apagando). */
+.font-transition body,
+.font-transition body *:not(code):not(pre):not(.code-editor-input) {
+  transition: letter-spacing 0.15s ease, word-spacing 0.15s ease !important;
+}
 
 /* ==========================================================================
    Tema escuro — mesma paleta de marca, superfícies invertidas.
@@ -1470,6 +1476,12 @@ select.input {
     transition-duration: 0.01ms !important; scroll-behavior: auto !important;
   }
   .note-card:hover { transform: none; }
+  /* Mesma especificidade da regra de transição da fonte, para o
+     pedido de menos movimento prevalecer também nela. */
+  .font-transition body,
+  .font-transition body *:not(code):not(pre):not(.code-editor-input) {
+    transition: none !important;
+  }
 }
 
 /* Regras finais para componentes que possuem cores específicas por tema. */
