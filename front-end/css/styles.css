@@ -91,8 +91,10 @@ body { zoom: var(--app-zoom, 1); }
 .dyslexia-friendly-font body,
 .dyslexia-friendly-font body *:not(code):not(pre):not(.code-editor-input) {
   font-family: "OpenDyslexic", Verdana, Arial, sans-serif;
-  letter-spacing: 0.025em;
-  word-spacing: 0.06em;
+  /* A OpenDyslexic já tem espaçamento próprio; espaçamento extra por cima
+     alarga demais as palavras e desajusta o layout no celular. */
+  letter-spacing: 0;
+  word-spacing: 0.02em;
 }
 
 /* ==========================================================================
@@ -885,6 +887,8 @@ select.input {
 /* Settings */
 .settings-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 8px 24px; max-width: 580px; box-shadow: var(--shadow-sm); }
 .settings-row { display: flex; align-items: center; justify-content: space-between; padding: 16px 0; border-bottom: 1px solid var(--border); gap: 16px; }
+.settings-row > div:first-child { min-width: 0; }
+.settings-row .sr-label, .settings-row .sr-desc { overflow-wrap: break-word; }
 .settings-row:last-child { border-bottom: none; }
 .settings-row .sr-label { font-size: 14px; font-weight: 600; }
 .settings-row .sr-desc { font-size: 12.5px; color: var(--text-muted); margin-top: 2px; }
@@ -905,17 +909,18 @@ select.input {
 .toggle-switch.on::after { transform: translateX(20px); }
 
 /* Seletor de idioma dentro de Configurações */
-.settings-lang-group { display: flex; gap: 6px; }
+.settings-lang-group { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; max-width: 100%; }
 .settings-lang-btn {
   padding: 7px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border);
   background: var(--surface); font-size: 13px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+  max-width: 100%; white-space: normal; text-align: center; overflow-wrap: break-word;
   transition: background var(--dur) var(--ease), color var(--dur) var(--ease), border-color var(--dur) var(--ease);
 }
 .settings-lang-btn:hover:not(.active) { background: var(--surface-alt); color: var(--text); border-color: var(--border-strong); }
 .settings-lang-btn.active { background: var(--navy); border-color: var(--navy); color: #FFFFFF; }
 .settings-accessibility { border-top: 1px solid var(--border); padding-top: 16px; }
 .settings-accessibility h3 { font-size: 14px; margin-bottom: 2px; }
-.settings-accessibility-controls { display: flex; align-items: center; justify-content: flex-end; gap: 6px; flex-shrink: 0; }
+.settings-accessibility-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-width: 0; max-width: 100%; }
 .settings-accessibility-controls .settings-lang-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 .font-scale-value { min-width: 42px; text-align: center; color: var(--text-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 
@@ -1424,9 +1429,15 @@ select.input {
   .modal { max-height: 92vh; }
   .login-form-side { padding: 64px 20px 28px; }
   .login-form-card { padding: 28px 22px 24px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
-  .settings-card { padding: 4px 18px; }
+  .settings-card { padding: 4px 18px; max-width: 100%; }
   .settings-row { flex-wrap: wrap; }
-  .settings-row .input, .settings-lang-group { width: 100%; }
+  .settings-row .input, .settings-lang-group, .settings-accessibility-controls { width: 100%; }
+  .settings-accessibility-controls { justify-content: flex-start; }
+  /* Botões de escolha (idioma e fonte) dividem a largura e empilham se
+     a fonte amigável/escala ampliada não deixar caber lado a lado. */
+  .settings-lang-group .settings-lang-btn,
+  .settings-font-mode-controls .settings-lang-btn { flex: 1 1 150px; }
+  .btn { max-width: 100%; white-space: normal; }
   .modal-head, .modal-body, .modal-foot { padding-left: 18px; padding-right: 18px; }
   .view-dates { flex-wrap: wrap; gap: 14px 28px; }
   .toast-stack { left: 16px; right: 16px; bottom: 16px; }

@@ -1358,7 +1358,7 @@
           </div>
           <div class="settings-row">
             <div><div class="sr-label">${t("settings.dyslexiaFont.label")}</div><div class="sr-desc">${t("settings.dyslexiaFont.desc")}</div></div>
-            <div class="settings-accessibility-controls">
+            <div class="settings-accessibility-controls settings-font-mode-controls">
               <button type="button" class="settings-lang-btn ${!state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="normal" aria-pressed="${!state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.normal")}</button>
               <button type="button" class="settings-lang-btn ${state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="friendly" aria-pressed="${state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.friendly")}</button>
             </div>
