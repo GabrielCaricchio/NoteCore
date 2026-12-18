@@ -13,7 +13,7 @@
 
 Acesse o NoteCore pelo navegador:
 
- [NoteCore — Acessar aplicação](https://notecore-1l3j.onrender.com)
+ [NoteCore — Acessar aplicação](https://notecore4.vercel.app/)
 
 > Demonstração visual hospedada no GitHub Pages. As funcionalidades que dependem do back-end ainda não estão disponíveis.
 
