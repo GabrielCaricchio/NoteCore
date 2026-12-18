@@ -408,31 +408,75 @@
     root.setAttribute("data-contrast", state.accessibility.highContrast ? "high" : "normal");
   }
 
+  /* Atualiza só o controle clicado, sem reconstruir a tela inteira:
+     redesenhar sidebar/cabeçalho/conteúdo a cada ajuste causava um
+     branco/piscada visível na troca. */
+  function syncToggleButton(id, on) {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle("on", on);
+    btn.setAttribute("aria-checked", String(on));
+  }
+
   function setHighContrast(enabled) {
     state.accessibility.highContrast = enabled;
     try { localStorage.setItem("notecore_high_contrast", String(enabled)); } catch (e) { /* sem storage disponível */ }
     applyAccessibility();
-    if (state.section === "settings") renderApp();
+    syncToggleButton("highContrastToggleBtn", enabled);
   }
 
   function changeFontScale(amount) {
     state.accessibility.scale = Math.min(1.3, Math.max(0.9, Math.round((state.accessibility.scale + amount) * 10) / 10));
     try { localStorage.setItem("notecore_font_scale", String(state.accessibility.scale)); } catch (e) { /* sem storage disponível */ }
     applyAccessibility();
-    if (state.section === "settings") renderApp();
+    const value = $(".font-scale-value");
+    if (value) value.textContent = Math.round(state.accessibility.scale * 100) + "%";
+    const decrease = document.getElementById("fontDecreaseBtn");
+    const increase = document.getElementById("fontIncreaseBtn");
+    if (decrease) decrease.disabled = state.accessibility.scale <= 0.9;
+    if (increase) increase.disabled = state.accessibility.scale >= 1.3;
   }
 
-  function setDyslexiaFont(enabled) {
+  /* A OpenDyslexic é pré-carregada ao abrir Configurações, para a troca
+     ser instantânea. Sem isso, o navegador só baixava a fonte no clique
+     e a tela ficava em branco/inconsistente até ela chegar. */
+  let dyslexiaFontLoad = null;
+  function preloadDyslexiaFont() {
+    if (!dyslexiaFontLoad && document.fonts && document.fonts.load) {
+      dyslexiaFontLoad = Promise.all([
+        document.fonts.load('400 16px "OpenDyslexic"'),
+        document.fonts.load('700 16px "OpenDyslexic"')
+      ]).catch(() => { dyslexiaFontLoad = null; });
+    }
+    return dyslexiaFontLoad || Promise.resolve();
+  }
+
+  let dyslexiaFontRequest = 0;
+  async function setDyslexiaFont(enabled) {
+    const request = ++dyslexiaFontRequest;
+    if (enabled) {
+      /* Só aplica com a fonte já pronta: até lá a tela segue na fonte
+         atual, sem branco nem troca de forma no meio do caminho. */
+      await preloadDyslexiaFont();
+      if (request !== dyslexiaFontRequest) return;
+    }
     state.accessibility.dyslexiaFont = enabled;
     try { localStorage.setItem("notecore_dyslexia_font", String(enabled)); } catch (e) { /* sem storage disponível */ }
+    const root = document.documentElement;
+    root.classList.add("font-transition");
     applyAccessibility();
-    if (state.section === "settings") renderApp();
+    $all("[data-font-mode]").forEach(btn => {
+      const active = (btn.dataset.fontMode === "friendly") === enabled;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    setTimeout(() => root.classList.remove("font-transition"), 200);
   }
 
   function toggleTheme() {
     applyTheme(state.theme === "dark" ? "light" : "dark");
     toast(state.theme === "dark" ? t("toast.themeDark") : t("toast.themeLight"), "info");
-    if (state.section === "settings") renderApp();
+    syncToggleButton("themeToggleBtn", state.theme === "dark");
   }
 
   /* ------------------------------------------------------------------ *
@@ -901,6 +945,7 @@
       case "trash": content.innerHTML = trashTemplate(); break;
       case "settings": content.innerHTML = settingsTemplate(); break;
     }
+    if (state.section === "settings") preloadDyslexiaFont();
     bindSectionEvents();
   }
 
@@ -1358,7 +1403,7 @@
           </div>
           <div class="settings-row">
             <div><div class="sr-label">${t("settings.dyslexiaFont.label")}</div><div class="sr-desc">${t("settings.dyslexiaFont.desc")}</div></div>
-            <div class="settings-accessibility-controls">
+            <div class="settings-accessibility-controls settings-font-mode-controls">
               <button type="button" class="settings-lang-btn ${!state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="normal" aria-pressed="${!state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.normal")}</button>
               <button type="button" class="settings-lang-btn ${state.accessibility.dyslexiaFont ? "active" : ""}" data-font-mode="friendly" aria-pressed="${state.accessibility.dyslexiaFont}">${t("settings.dyslexiaFont.friendly")}</button>
             </div>
