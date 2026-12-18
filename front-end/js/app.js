@@ -404,9 +404,16 @@
   function applyAccessibility() {
     const root = document.documentElement;
     root.style.setProperty("--app-zoom", state.accessibility.scale);
+    /* O zoom amplia também unidades vh: sem compensar, um modal com
+       max-height em vh fica mais alto que a tela e corta título e
+       botões de confirmar/cancelar. A altura útil é calculada em px
+       já dividida pela escala. */
+    const modalMaxH = Math.max(320, (window.innerHeight - 56) / state.accessibility.scale);
+    root.style.setProperty("--modal-max-h", modalMaxH + "px");
     root.classList.toggle("dyslexia-friendly-font", state.accessibility.dyslexiaFont);
     root.setAttribute("data-contrast", state.accessibility.highContrast ? "high" : "normal");
   }
+  window.addEventListener("resize", applyAccessibility);
 
   /* Atualiza só o controle clicado, sem reconstruir a tela inteira:
      redesenhar sidebar/cabeçalho/conteúdo a cada ajuste causava um
