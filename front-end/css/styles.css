@@ -1393,6 +1393,23 @@ select.input {
   .summary-grid { grid-template-columns: repeat(2, 1fr); }
 }
 
+/* Desktop com escala ampliada: o zoom alarga sidebar e cabeçalho até
+   encostar nas bordas e truncar textos. Com a escala acima de 100%,
+   a estrutura encolhe um pouco para o conteúdo respirar. */
+@media (min-width: 901px) {
+  .app-scaled .sidebar { width: 220px; }
+  .app-scaled .sidebar-brand { padding: 18px 16px 14px; }
+  .app-scaled .sidebar-nav { padding: 8px; }
+  .app-scaled .sidebar-nav .nav-item { font-size: 13px; padding: 9px 10px; gap: 10px; }
+  .app-scaled .app-header { padding: 12px 20px; gap: 14px; }
+  .app-scaled .header-greeting h1 { font-size: 19px; white-space: normal; overflow-wrap: break-word; }
+  .app-scaled .header-search { max-width: 320px; }
+  .app-scaled .app-content { padding: 22px 22px 56px; }
+}
+@media (min-width: 901px) and (max-width: 1280px) {
+  .app-scaled .summary-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
 @media (max-width: 900px) {
   .login-screen { grid-template-columns: 1fr; }
   .login-visual { display: none; }

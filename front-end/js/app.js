@@ -410,6 +410,7 @@
        já dividida pela escala. */
     const modalMaxH = Math.max(320, (window.innerHeight - 56) / state.accessibility.scale);
     root.style.setProperty("--modal-max-h", modalMaxH + "px");
+    root.classList.toggle("app-scaled", state.accessibility.scale > 1);
     root.classList.toggle("dyslexia-friendly-font", state.accessibility.dyslexiaFont);
     root.setAttribute("data-contrast", state.accessibility.highContrast ? "high" : "normal");
   }
