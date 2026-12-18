@@ -475,7 +475,6 @@
 
   function toggleTheme() {
     applyTheme(state.theme === "dark" ? "light" : "dark");
-    toast(state.theme === "dark" ? t("toast.themeDark") : t("toast.themeLight"), "info");
     syncToggleButton("themeToggleBtn", state.theme === "dark");
   }
 
