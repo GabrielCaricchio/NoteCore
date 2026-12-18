@@ -1,0 +1,36 @@
+# ==============================================================================
+# NoteCore — Blueprint do Render (infraestrutura como código)
+# ==============================================================================
+# Sem este arquivo, um Web Service criado manualmente no Render sobe sem as
+# variáveis que o perfil "prod" exige e a aplicação encerra no startup
+# (ProductionSecurityValidator), o que o Render expõe como 502 Bad Gateway.
+#
+# Segredos nunca vão para o Git:
+# - JWT_SECRET e CRON_SECRET são gerados pelo próprio Render (generateValue).
+# - A credencial Firebase é pedida no Dashboard na criação do Blueprint
+#   (sync: false). Cole o JSON da Service Account codificado em Base64,
+#   em uma única linha. Veja o passo a passo no README, seção 15.2.
+#
+# Não defina PORT aqui nem no Dashboard: o Render injeta PORT (padrão 10000)
+# e a aplicação já lê essa variável em application-prod.properties.
+# ==============================================================================
+
+services:
+  - type: web
+    name: notecore
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /api/health
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: FIREBASE_PROJECT_ID
+        value: notecore-708cf
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CRON_SECRET
+        generateValue: true
+      - key: FIREBASE_SERVICE_ACCOUNT_BASE64
+        sync: false

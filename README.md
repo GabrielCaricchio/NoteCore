@@ -558,20 +558,57 @@ Para disponibilizar o NoteCore na internet gratuitamente para qualquer pessoa ac
    ```
 
 ### 15.2 Publicando no Render.com (Plano Gratuito)
-1. Acesse **[Render.com](https://render.com)** e faça login com sua conta do GitHub.
-2. No painel, clique em **New +** e selecione **Web Service**.
-3. Conecte o repositório `notecore` do seu GitHub.
-4. Preencha as configurações:
-   - **Name:** `notecore`
-   - **Region:** Ohio (US East) ou Frankfurt
-   - **Language:** `Docker` (o Render detectará automaticamente o `Dockerfile` na raiz!)
-   - **Plan:** `Free`
-5. Em **Environment Variables**, adicione:
-   - `PORT`: `8080`
-   - `SPRING_PROFILES_ACTIVE`: `prod`
-   - `JWT_SECRET`: *(gere uma chave segura aleatória com mais de 32 caracteres)*
-   - *(Opcional)* `SPRING_DATASOURCE_URL`: Caso queira conectar ao PostgreSQL gratuito (do próprio Render, Supabase ou Neon.tech). Se não definir, o NoteCore utilizará o banco H2 persistente em `./data`.
-6. Clique em **Create Web Service**.
-7. Aguarde a finalização do build. Em poucos minutos, você receberá um link público com HTTPS:
-   👉 `https://notecore.onrender.com` (ou similar) acessível de qualquer lugar!
 
+> **Atenção — causa do erro 502:** o `Dockerfile` sobe a aplicação no perfil
+> `prod`, e nesse perfil ela **encerra na inicialização** se faltar qualquer
+> uma destas variáveis: `JWT_SECRET`, `CRON_SECRET` ou a credencial Firebase.
+> Sem processo ouvindo, o Render responde **502 Bad Gateway**. As variáveis
+> abaixo não são opcionais.
+
+#### Opção A — Blueprint (recomendada para um serviço novo)
+
+O repositório já traz um `render.yaml` na raiz com o serviço, o health check
+(`/api/health`) e todas as variáveis declaradas. No painel do Render, clique
+em **New + → Blueprint**, conecte este repositório e, quando ele pedir
+`FIREBASE_SERVICE_ACCOUNT_BASE64`, cole a credencial codificada (passo abaixo).
+`JWT_SECRET` e `CRON_SECRET` são gerados pelo próprio Render.
+
+#### Opção B — Serviço já existente criado manualmente
+
+Um serviço criado manualmente não adota o `render.yaml` sozinho. Para manter
+o serviço e a URL atuais, abra **Environment → Environment Variables** no
+painel do Render e configure:
+
+| Variável | Valor |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` |
+| `FIREBASE_PROJECT_ID` | `notecore-708cf` |
+| `JWT_SECRET` | chave aleatória com pelo menos 32 caracteres (não use a chave de desenvolvimento) |
+| `CRON_SECRET` | chave aleatória com pelo menos 16 caracteres |
+| `FIREBASE_SERVICE_ACCOUNT_BASE64` | JSON da Service Account do Firebase codificado em Base64, em uma única linha |
+
+Não defina `PORT`: o Render injeta essa variável (padrão `10000`) e a
+aplicação já a lê. Também não use `SPRING_DATASOURCE_URL` — a persistência
+atual é o Cloud Firestore, não PostgreSQL/H2.
+
+Para gerar o Base64 da credencial a partir do arquivo JSON baixado do
+Firebase Console (Configurações do projeto → Contas de serviço → Gerar nova
+chave privada), sem commitar o arquivo:
+
+```bash
+# Linux/macOS
+base64 -w0 firebase-service-account.json
+```
+
+```powershell
+# Windows (PowerShell)
+[Convert]::ToBase64String([IO.File]::ReadAllBytes("firebase-service-account.json"))
+```
+
+Depois de salvar as variáveis, use **Manual Deploy → Deploy latest commit**
+e acompanhe os **Logs**: a aplicação só está no ar quando aparecer o Tomcat
+ouvindo na porta e `GET /api/health` responder `200`. Se voltar o 502, a
+última exceção nos logs diz exatamente o que falta — por exemplo,
+`JWT_SECRET é obrigatório no perfil prod` ou `Credenciais Firebase ausentes
+em prod`. No plano gratuito, o serviço também hiberna após ~15 minutos sem
+acesso e a primeira requisição demora para acordar.

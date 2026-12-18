@@ -29,10 +29,15 @@ RUN mkdir -p /app/data && chmod 777 /app/data
 # Copia apenas o artefato final compilado
 COPY --from=builder /workspace/back-end/target/note-service-1.0.0.jar /app/notecore.jar
 
-# Configurações de porta e ambiente
-ENV PORT=8080
+# Ambiente de produção. A porta NÃO é fixada aqui: quem hospeda injeta a
+# variável PORT (no Render, o padrão é 10000) e a aplicação a lê em
+# application-prod.properties. Não fixar PORT na imagem evita conflito com a
+# porta que a plataforma espera. Para rodar localmente:
+#   docker run -e PORT=8080 -p 8080:8080 <imagem>
 ENV SPRING_PROFILES_ACTIVE=prod
-EXPOSE 8080
+EXPOSE 10000
 
-# Inicialização com parâmetros otimizados para contêiner
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/notecore.jar"]
+# Inicialização com parâmetros otimizados para contêiner. MaxRAMPercentage
+# evita que a JVM dimensione o heap além da memória da instância (no plano
+# gratuito do Render são 512 MB), o que derrubaria o processo por OOM.
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/notecore.jar"]
