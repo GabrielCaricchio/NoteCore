@@ -56,11 +56,41 @@
   --dur: 0.16s;
 }
 
+/* OpenDyslexic hospedada no próprio projeto; licença em assets/fonts/LICENSE-OpenDyslexic.txt. */
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("../assets/fonts/OpenDyslexic-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("../assets/fonts/OpenDyslexic-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("../assets/fonts/OpenDyslexic-Italic.woff2") format("woff2");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "OpenDyslexic";
+  src: url("../assets/fonts/OpenDyslexic-BoldItalic.woff2") format("woff2");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
 /* Preferências de acessibilidade aplicadas ao site inteiro. */
 body { zoom: var(--app-zoom, 1); }
 .dyslexia-friendly-font body,
 .dyslexia-friendly-font body *:not(code):not(pre):not(.code-editor-input) {
-  font-family: "Atkinson Hyperlegible", "Comic Sans MS", Verdana, Arial, sans-serif;
+  font-family: "OpenDyslexic", Verdana, Arial, sans-serif;
   letter-spacing: 0.025em;
   word-spacing: 0.06em;
 }
