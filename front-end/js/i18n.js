@@ -262,8 +262,6 @@ const TRANSLATIONS = {
     "toast.favRemoved": "Nota removida dos favoritos.",
     "toast.sessionEnded": "Sessão encerrada.",
     "toast.taskStatusUpdated": "Status da tarefa atualizado.",
-    "toast.themeLight": "Tema claro ativado.",
-    "toast.themeDark": "Tema escuro ativado.",
     "toast.langChanged": "Idioma alterado para Português.",
     "toast.notifMarked": "Notificações marcadas como lidas.",
 
@@ -582,8 +580,6 @@ const TRANSLATIONS = {
     "toast.favRemoved": "Note removed from favorites.",
     "toast.sessionEnded": "Session ended.",
     "toast.taskStatusUpdated": "Task status updated.",
-    "toast.themeLight": "Light theme enabled.",
-    "toast.themeDark": "Dark theme enabled.",
     "toast.langChanged": "Language switched to English.",
     "toast.notifMarked": "Notifications marked as read.",
 

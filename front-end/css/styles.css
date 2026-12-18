@@ -1450,8 +1450,12 @@ select.input {
   .summary-card { min-width: 0; }
   .summary-card .sc-title, .summary-card .sc-desc { overflow-wrap: break-word; }
   .sidebar { width: min(var(--sidebar-w), 86vw); }
+  /* Caixa de digitar em linha própria, largura toda; o botão desce
+     para a linha de baixo em vez de espremer o campo. */
   .checklist-add-bar { flex-wrap: wrap; }
-  .checklist-add-bar .btn { flex: 1 1 110px; }
+  .checklist-add-bar .input { flex: 1 1 100%; }
+  .checklist-add-bar .btn { flex: 1 1 100%; }
+  .note-type-btn { flex: 1 1 130px; justify-content: center; }
   .login-form-side { padding: 64px 20px 28px; }
   .login-form-card { padding: 28px 22px 24px; border-radius: var(--radius-lg); box-shadow: var(--shadow-sm); }
   .settings-card { padding: 4px 18px; max-width: 100%; }
