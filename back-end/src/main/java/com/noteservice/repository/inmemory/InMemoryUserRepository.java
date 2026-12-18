@@ -11,7 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
-@Profile("test")
+@Profile({"test", "demo"})
 public class InMemoryUserRepository implements UserRepository {
 
     private final ConcurrentHashMap<Long, User> store = new ConcurrentHashMap<>();

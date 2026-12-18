@@ -559,56 +559,50 @@ Para disponibilizar o NoteCore na internet gratuitamente para qualquer pessoa ac
 
 ### 15.2 Publicando no Render.com (Plano Gratuito)
 
-> **Atenção — causa do erro 502:** o `Dockerfile` sobe a aplicação no perfil
-> `prod`, e nesse perfil ela **encerra na inicialização** se faltar qualquer
-> uma destas variáveis: `JWT_SECRET`, `CRON_SECRET` ou a credencial Firebase.
-> Sem processo ouvindo, o Render responde **502 Bad Gateway**. As variáveis
-> abaixo não são opcionais.
+O deploy do Render roda em **modo demo** (perfil `demo`): persistência em
+memória, usuário de demonstração semeado e **nenhum segredo exigido** para
+subir. É o modo de apresentação — os dados **resetam** a cada reinício ou
+hibernação do serviço gratuito. Login demo: `ana.moura@notecore.com` /
+`notecore123` (também é possível criar conta, que vale até o próximo reset).
 
-#### Opção A — Blueprint (recomendada para um serviço novo)
+#### Como publicar
 
-O repositório já traz um `render.yaml` na raiz com o serviço, o health check
-(`/api/health`) e todas as variáveis declaradas. No painel do Render, clique
-em **New + → Blueprint**, conecte este repositório e, quando ele pedir
-`FIREBASE_SERVICE_ACCOUNT_BASE64`, cole a credencial codificada (passo abaixo).
-`JWT_SECRET` e `CRON_SECRET` são gerados pelo próprio Render.
+1. No painel do Render, **New + → Web Service** (ou **Blueprint**, usando o
+   `render.yaml` da raiz) e conecte este repositório.
+2. **Language:** `Docker` (o Render detecta o `Dockerfile` na raiz),
+   **Plan:** `Free`. Nenhuma variável de ambiente é obrigatória.
+3. **Create Web Service** e aguarde o build. Quando `GET /api/health`
+   responder `200`, está no ar.
 
-#### Opção B — Serviço já existente criado manualmente
+O `Dockerfile` força o perfil `demo` na inicialização, então mesmo um
+serviço antigo com variáveis de um deploy anterior (ex.:
+`SPRING_PROFILES_ACTIVE=prod`, `PORT=8080`) volta a subir após o deploy
+desta versão — basta **Manual Deploy → Deploy latest commit** se o
+auto-deploy não disparar. Não defina `PORT`: o Render injeta essa variável.
 
-Um serviço criado manualmente não adota o `render.yaml` sozinho. Para manter
-o serviço e a URL atuais, abra **Environment → Environment Variables** no
-painel do Render e configure:
+> **Por que demo?** Antes da migração para o Cloud Firestore, o deploy
+> subia com banco H2 em arquivo e sem segredos. Depois da migração, o
+> perfil `prod` passou a exigir `JWT_SECRET`, `CRON_SECRET` e credencial
+> Firebase na inicialização; sem elas no Dashboard, todo deploy novo
+> falhava e o Render respondia **502 Bad Gateway** (ou mantinha a instância
+> antiga no ar). O perfil `demo` restaura o comportamento "sobe já", com
+> os repositórios em memória que já existiam para os testes.
 
-| Variável | Valor |
-|---|---|
-| `SPRING_PROFILES_ACTIVE` | `prod` |
-| `FIREBASE_PROJECT_ID` | `notecore-708cf` |
-| `JWT_SECRET` | chave aleatória com pelo menos 32 caracteres (não use a chave de desenvolvimento) |
-| `CRON_SECRET` | chave aleatória com pelo menos 16 caracteres |
-| `FIREBASE_SERVICE_ACCOUNT_BASE64` | JSON da Service Account do Firebase codificado em Base64, em uma única linha |
+#### Quando quiser produção de verdade (Cloud Firestore)
 
-Não defina `PORT`: o Render injeta essa variável (padrão `10000`) e a
-aplicação já a lê. Também não use `SPRING_DATASOURCE_URL` — a persistência
-atual é o Cloud Firestore, não PostgreSQL/H2.
+1. No `Dockerfile`, troque `demo` por `prod` no `ENV` e no `ENTRYPOINT`
+   (ou use o `Dockerfile.vercel`, que já é `prod`).
+2. No Dashboard do Render (**Environment → Environment Variables**),
+   configure: `SPRING_PROFILES_ACTIVE=prod`,
+   `FIREBASE_PROJECT_ID=notecore-708cf`, `JWT_SECRET` (≥ 32 caracteres,
+   não use a chave de desenvolvimento), `CRON_SECRET` (≥ 16 caracteres) e
+   `FIREBASE_SERVICE_ACCOUNT_BASE64` (JSON da Service Account do Firebase
+   codificado em Base64 em uma linha: `base64 -w0 arquivo.json` no
+   Linux/macOS, ou `[Convert]::ToBase64String([IO.File]::ReadAllBytes("arquivo.json"))`
+   no PowerShell). Nunca commite a credencial.
+3. **Manual Deploy → Deploy latest commit** e confira nos **Logs** e em
+   `GET /api/health`. Se voltar o 502, a última exceção nos logs diz o que
+   falta — por exemplo, `Credenciais Firebase ausentes em prod`.
 
-Para gerar o Base64 da credencial a partir do arquivo JSON baixado do
-Firebase Console (Configurações do projeto → Contas de serviço → Gerar nova
-chave privada), sem commitar o arquivo:
-
-```bash
-# Linux/macOS
-base64 -w0 firebase-service-account.json
-```
-
-```powershell
-# Windows (PowerShell)
-[Convert]::ToBase64String([IO.File]::ReadAllBytes("firebase-service-account.json"))
-```
-
-Depois de salvar as variáveis, use **Manual Deploy → Deploy latest commit**
-e acompanhe os **Logs**: a aplicação só está no ar quando aparecer o Tomcat
-ouvindo na porta e `GET /api/health` responder `200`. Se voltar o 502, a
-última exceção nos logs diz exatamente o que falta — por exemplo,
-`JWT_SECRET é obrigatório no perfil prod` ou `Credenciais Firebase ausentes
-em prod`. No plano gratuito, o serviço também hiberna após ~15 minutos sem
-acesso e a primeira requisição demora para acordar.
+No plano gratuito, o serviço hiberna após ~15 minutos sem acesso e a
+primeira requisição demora para acordar.

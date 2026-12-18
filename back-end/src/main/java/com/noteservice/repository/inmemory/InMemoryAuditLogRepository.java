@@ -12,7 +12,7 @@ import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
-@Profile("test")
+@Profile({"test", "demo"})
 public class InMemoryAuditLogRepository implements AuditLogRepository {
 
     private final ConcurrentHashMap<Long, AuditLog> store = new ConcurrentHashMap<>();

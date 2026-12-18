@@ -16,7 +16,7 @@ import java.util.List;
 import java.util.Locale;
 
 @Component
-@Profile("prod")
+@Profile("prod & !demo")
 public class ProductionSecurityValidator {
 
     private static final List<String> INSECURE_JWT_DEFAULTS = List.of(

@@ -18,7 +18,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreTaskRepository implements TaskRepository {
 
     private static final String COLLECTION = "tasks";

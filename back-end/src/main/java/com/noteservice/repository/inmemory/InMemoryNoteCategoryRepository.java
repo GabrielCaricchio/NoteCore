@@ -13,7 +13,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
-@Profile("test")
+@Profile({"test", "demo"})
 public class InMemoryNoteCategoryRepository implements NoteCategoryRepository {
 
     private final ConcurrentHashMap<Long, NoteCategory> store = new ConcurrentHashMap<>();

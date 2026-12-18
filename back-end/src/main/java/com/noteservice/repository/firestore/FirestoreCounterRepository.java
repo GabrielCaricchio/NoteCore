@@ -10,7 +10,7 @@ import org.springframework.stereotype.Repository;
 import java.util.Map;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreCounterRepository implements CounterRepository {
 
     private static final String COLLECTION = "counters";

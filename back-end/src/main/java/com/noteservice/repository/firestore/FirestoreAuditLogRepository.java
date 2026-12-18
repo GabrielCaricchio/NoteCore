@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreAuditLogRepository implements AuditLogRepository {
 
     private static final String COLLECTION = "audit_logs";

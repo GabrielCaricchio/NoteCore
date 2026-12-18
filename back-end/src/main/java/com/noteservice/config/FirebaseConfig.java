@@ -22,7 +22,7 @@ import java.util.Arrays;
 import java.util.Base64;
 
 @Configuration
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirebaseConfig {
 
     private final Environment environment;

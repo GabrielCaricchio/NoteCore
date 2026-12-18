@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreUserRepository implements UserRepository {
 
     private static final String COLLECTION = "users";

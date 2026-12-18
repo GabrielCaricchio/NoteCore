@@ -1,18 +1,17 @@
 # ==============================================================================
 # NoteCore — Blueprint do Render (infraestrutura como código)
 # ==============================================================================
-# Sem este arquivo, um Web Service criado manualmente no Render sobe sem as
-# variáveis que o perfil "prod" exige e a aplicação encerra no startup
-# (ProductionSecurityValidator), o que o Render expõe como 502 Bad Gateway.
+# Deploy público em modo DEMO: perfil "demo", persistência em memória,
+# nenhum segredo exigido para subir. Os dados resetam a cada reinício ou
+# hibernação do serviço gratuito — é demonstração, não produção.
 #
-# Segredos nunca vão para o Git:
-# - JWT_SECRET e CRON_SECRET são gerados pelo próprio Render (generateValue).
-# - A credencial Firebase é pedida no Dashboard na criação do Blueprint
-#   (sync: false). Cole o JSON da Service Account codificado em Base64,
-#   em uma única linha. Veja o passo a passo no README, seção 15.2.
+# Para produção de verdade (Cloud Firestore), troque o perfil para "prod"
+# no Dockerfile e aqui, e configure JWT_SECRET, CRON_SECRET e
+# FIREBASE_SERVICE_ACCOUNT_BASE64 no Dashboard (README, seção 15.2).
+# Sem essas variáveis o perfil prod encerra na inicialização (502).
 #
-# Não defina PORT aqui nem no Dashboard: o Render injeta PORT (padrão 10000)
-# e a aplicação já lê essa variável em application-prod.properties.
+# Não defina PORT: o Render injeta essa variável (padrão 10000) e a
+# aplicação já a lê.
 # ==============================================================================
 
 services:
@@ -25,12 +24,10 @@ services:
     healthCheckPath: /api/health
     envVars:
       - key: SPRING_PROFILES_ACTIVE
-        value: prod
-      - key: FIREBASE_PROJECT_ID
-        value: notecore-708cf
+        value: demo
+      - key: SEED_DEMO_USER
+        value: "true"
       - key: JWT_SECRET
         generateValue: true
       - key: CRON_SECRET
         generateValue: true
-      - key: FIREBASE_SERVICE_ACCOUNT_BASE64
-        sync: false

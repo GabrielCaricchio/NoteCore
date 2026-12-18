@@ -11,7 +11,7 @@ import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
-@Profile("test")
+@Profile({"test", "demo"})
 public class InMemoryNoteRevisionRepository implements NoteRevisionRepository {
 
     private final ConcurrentHashMap<Long, NoteRevision> store = new ConcurrentHashMap<>();

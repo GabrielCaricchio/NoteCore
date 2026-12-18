@@ -34,10 +34,20 @@ COPY --from=builder /workspace/back-end/target/note-service-1.0.0.jar /app/notec
 # application-prod.properties. Não fixar PORT na imagem evita conflito com a
 # porta que a plataforma espera. Para rodar localmente:
 #   docker run -e PORT=8080 -p 8080:8080 <imagem>
-ENV SPRING_PROFILES_ACTIVE=prod
+# Perfil demo: persistência em memória, sobe sem nenhum segredo (é o deploy
+# público do Render). Dados resetam a cada reinício do serviço.
+# Para produção com Cloud Firestore, troque "demo" por "prod" aqui E no
+# ENTRYPOINT abaixo, e configure JWT_SECRET, CRON_SECRET e a credencial
+# Firebase na plataforma (README, seção 15.2). Sem isso, o perfil prod
+# encerra na inicialização e a plataforma responde 502.
+ENV SPRING_PROFILES_ACTIVE=demo
 EXPOSE 10000
 
 # Inicialização com parâmetros otimizados para contêiner. MaxRAMPercentage
 # evita que a JVM dimensione o heap além da memória da instância (no plano
 # gratuito do Render são 512 MB), o que derrubaria o processo por OOM.
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/notecore.jar"]
+# O argumento --spring.profiles.active=demo tem precedência sobre variáveis
+# de ambiente da plataforma: mesmo que o serviço ainda tenha
+# SPRING_PROFILES_ACTIVE=prod configurado de um deploy antigo, esta imagem
+# sobe em demo e não quebra por falta de credencial Firebase.
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "/app/notecore.jar", "--spring.profiles.active=demo"]

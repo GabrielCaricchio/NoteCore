@@ -22,7 +22,7 @@ import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
-@Profile("test")
+@Profile({"test", "demo"})
 public class InMemoryNoteRepository implements NoteRepository {
 
     private final ConcurrentHashMap<Long, Note> store = new ConcurrentHashMap<>();

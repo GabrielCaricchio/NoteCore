@@ -19,7 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreNoteCategoryRepository implements NoteCategoryRepository {
 
     private static final String COLLECTION = "note_categories";

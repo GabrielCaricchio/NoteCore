@@ -22,7 +22,7 @@ import java.util.Map;
 import java.util.Set;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreNoteRevisionRepository implements NoteRevisionRepository {
 
     private static final String COLLECTION = "note_revisions";

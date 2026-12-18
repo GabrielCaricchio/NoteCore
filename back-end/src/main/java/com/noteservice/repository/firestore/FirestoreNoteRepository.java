@@ -38,7 +38,7 @@ import java.util.Optional;
 import java.util.Set;
 
 @Repository
-@Profile("!test")
+@Profile("!test & !demo")
 public class FirestoreNoteRepository implements NoteRepository {
 
     private static final String COLLECTION = "notes";
